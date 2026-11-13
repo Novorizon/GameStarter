@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Game.HotUpdate.Camp;
+using Game.HotUpdate.TowerDefense.Presentation;
 using Game.Resource;
 using TMPro;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace Game.HotUpdate.Client
     public sealed class ClientArt : IDisposable
     {
         private readonly List<IDisposable> leases = new List<IDisposable>();
+        private readonly List<TMP_FontAsset> runtimeFonts = new List<TMP_FontAsset>();
         private readonly Dictionary<TravelerAppearance, Sprite> portraits = new Dictionary<TravelerAppearance, Sprite>();
         private Sprite[] campSprites;
         private Sprite[] expeditionIcons;
@@ -47,19 +49,22 @@ namespace Game.HotUpdate.Client
             var art = new ClientArt { Title = theme.Title };
             try
             {
-                art.Font = await art.Load<TMP_FontAsset>(theme.Font, token);
+                art.Font = await art.LoadFont(theme.Font, token);
                 art.Panel = await art.Load<Sprite>(theme.Panel, token);
                 if (ResourceManager.Instance.IsValid("Common/UI/CampHud"))
                 {
                     art.campSprites = CampUI.SliceSkin(await art.Load<Texture2D>("Common/UI/CampHud", token));
                 }
 
-                if (ResourceManager.Instance.IsValid("Common/Fonts/BattleHudMedium"))
+                if (ResourceManager.Instance.IsValid(TowerDefensePrototypeView.HudFontAddress))
                 {
-                    art.CampFont = await art.Load<TMP_FontAsset>("Common/Fonts/BattleHudMedium", token);
+                    art.CampFont = await art.LoadFont(TowerDefensePrototypeView.HudFontAddress, token);
                 }
 
-                art.ExpeditionNumberFont = await art.LoadOptional<TMP_FontAsset>("Common/Fonts/BattleHudBold", token);
+                if (ResourceManager.Instance.IsValid("Common/Fonts/BattleHudBold"))
+                {
+                    art.ExpeditionNumberFont = await art.LoadFont("Common/Fonts/BattleHudBold", token);
+                }
                 art.ExpeditionBackdrop = await art.LoadOptional<Texture2D>("Common/UI/ExpeditionBackdrop", token);
                 art.ExpeditionBanner = await art.LoadOptional<Texture2D>("Common/UI/ExpeditionBanner", token);
                 art.expeditionIcons = ExpeditionChrome.SliceIcons(await art.LoadOptional<Texture2D>("Common/UI/ExpeditionGlyphs", token));
@@ -107,6 +112,37 @@ namespace Game.HotUpdate.Client
             return ResourceManager.Instance.IsValid(location) ? await Load<T>(location, token) : null;
         }
 
+        private async Task<TMP_FontAsset> LoadFont(string location, CancellationToken token)
+        {
+            var source = await Load<TMP_FontAsset>(location, token);
+            if (source.sourceFontFile == null)
+            {
+                return source;
+            }
+
+            // Dynamic glyphs belong to the running UI. Use a fresh atlas so importing a font asset cannot invalidate the open page.
+            var font = TMP_FontAsset.CreateFontAsset(
+                source.sourceFontFile,
+                source.faceInfo.pointSize,
+                source.atlasPadding,
+                source.atlasRenderMode,
+                source.atlasWidth,
+                source.atlasHeight);
+            if (font == null)
+            {
+                throw new InvalidOperationException("Could not create a runtime UI font for " + location);
+            }
+
+            font.name = source.name + " (runtime)";
+            if (Font != null)
+            {
+                font.fallbackFontAssetTable = new List<TMP_FontAsset> { Font };
+            }
+
+            runtimeFonts.Add(font);
+            return font;
+        }
+
         public void Dispose()
         {
             DestroySprites(campSprites);
@@ -120,6 +156,18 @@ namespace Game.HotUpdate.Client
                 Background = null;
             }
 
+            foreach (var font in runtimeFonts)
+            {
+                foreach (var texture in font.atlasTextures)
+                {
+                    UnityEngine.Object.Destroy(texture);
+                }
+
+                UnityEngine.Object.Destroy(font.material);
+                UnityEngine.Object.Destroy(font);
+            }
+
+            runtimeFonts.Clear();
             foreach (var lease in leases)
             {
                 lease.Dispose();

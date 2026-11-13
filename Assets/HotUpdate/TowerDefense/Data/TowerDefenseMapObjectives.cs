@@ -12,26 +12,31 @@ namespace Game.HotUpdate.TowerDefense.Data
 {
     internal static class TowerDefenseMapObjectives
     {
+        private const string ForestOutpostGridAddress = "TowerDefense/Maps/ForestOutpostGrid";
+
         internal sealed class Settings
         {
             private readonly BattleObjective objective;
             private readonly TowerPlacementArea towerPlacement;
             private readonly Position2[] routePoints;
             private readonly (float Width, float OriginX, float OriginY)? artFrame;
+            private readonly GridNavigationMap navigation;
 
             internal Settings(BattleObjective objective, TowerPlacementArea towerPlacement, Position2[] routePoints,
-                (float Width, float OriginX, float OriginY)? artFrame)
+                (float Width, float OriginX, float OriginY)? artFrame, GridNavigationMap navigation)
             {
                 this.objective = objective;
                 this.towerPlacement = towerPlacement;
                 this.routePoints = routePoints;
                 this.artFrame = artFrame;
+                this.navigation = navigation;
             }
 
             internal void ApplyTo(FightConfiguration configuration)
             {
                 configuration.Objective = objective;
                 configuration.MapArtFrame = artFrame;
+                configuration.NavigationMap = navigation;
                 if (routePoints != null)
                 {
                     if (configuration.Routes.Length != 1)
@@ -105,6 +110,7 @@ namespace Game.HotUpdate.TowerDefense.Data
             public BaseUpgradeRule[] baseUpgrades = null;
             public AssaultRule assault = null;
             public MapPoint[] routePoints = null;
+            public MapPoint[] roadCenterline = null;
             public TowerPlacementRule towerPlacement = null;
             public ArtFrameRule artFrame = null;
         }
@@ -116,9 +122,16 @@ namespace Game.HotUpdate.TowerDefense.Data
             {
                 string address = "TowerDefense/Maps/" + Path.GetFileName(stage.MapAsset);
                 using var lease = await ResourceManager.Instance.AcquireAsync<TextAsset>(address, token, true);
+                GridNavigationMap navigation = null;
+                if (stage.Id == 1)
+                {
+                    using var grid = await ResourceManager.Instance.AcquireAsync<TextAsset>(ForestOutpostGridAddress, token, true);
+                    navigation = GridNavigationMap.Parse(grid.Asset.text);
+                }
+
                 try
                 {
-                    settings.Add(stage.Id, Parse(lease.Asset.text));
+                    settings.Add(stage.Id, Parse(lease.Asset.text, navigation));
                 }
                 catch (ArgumentException error)
                 {
@@ -129,7 +142,7 @@ namespace Game.HotUpdate.TowerDefense.Data
             return settings;
         }
 
-        private static Settings Parse(string json)
+        private static Settings Parse(string json, GridNavigationMap navigation)
         {
             var rules = JsonUtility.FromJson<MapRules>(json);
             if (rules == null || !Enum.TryParse(rules.objectiveType, out BattleObjectiveType type)
@@ -152,9 +165,13 @@ namespace Game.HotUpdate.TowerDefense.Data
                 assault,
                 baseAttackWindupTicks: rules.baseAttackWindupTicks);
             var route = rules.routePoints is { Length: > 0 } ? ParsePoints(rules.routePoints, 2) : null;
+            if (navigation != null && rules.roadCenterline is { Length: > 0 })
+            {
+                navigation = navigation.WithRoadCenterline(ParsePoints(rules.roadCenterline, 2));
+            }
             var art = rules.artFrame;
             (float Width, float OriginX, float OriginY)? artFrame = art is { width: > 0 } ? (art.width, art.originX, art.originY) : null;
-            return new Settings(objective, ParseTowerPlacement(rules.towerPlacement), route, artFrame);
+            return new Settings(objective, ParseTowerPlacement(rules.towerPlacement), route, artFrame, navigation);
         }
 
         private static TowerPlacementArea ParseTowerPlacement(TowerPlacementRule rule)

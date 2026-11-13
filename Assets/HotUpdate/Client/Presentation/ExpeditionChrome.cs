@@ -64,6 +64,7 @@ namespace Game.HotUpdate.Client
         internal static RectTransform Frame(string name, Transform parent, float left, float bottom, float right, float top, ExpeditionFrameStyle style)
         {
             var rect = CampUI.Area(name, parent, left, bottom, right, top);
+            rect.gameObject.AddComponent<CanvasRenderer>();
             var frame = rect.gameObject.AddComponent<ExpeditionFrame>();
             frame.Style = style;
             frame.raycastTarget = false;

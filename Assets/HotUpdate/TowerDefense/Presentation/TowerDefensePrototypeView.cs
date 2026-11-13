@@ -30,6 +30,7 @@ namespace Game.HotUpdate.TowerDefense.Presentation
         }
 
         private readonly Dictionary<int, EnemyView> enemies = new Dictionary<int, EnemyView>();
+        private readonly Dictionary<int, Position2> previousEnemyPositions = new Dictionary<int, Position2>();
         private readonly Dictionary<int, TowerView> towers = new Dictionary<int, TowerView>();
         private readonly HashSet<int> liveEnemies = new HashSet<int>();
         private readonly HashSet<int> liveTowers = new HashSet<int>();
@@ -253,6 +254,12 @@ namespace Game.HotUpdate.TowerDefense.Presentation
                 int steps = 0;
                 while (accumulator >= tickSeconds && steps < 5)
                 {
+                    previousEnemyPositions.Clear();
+                    foreach (var enemy in session.Enemies)
+                    {
+                        previousEnemyPositions.Add(enemy.Id, enemy.Position);
+                    }
+
                     session.Step();
                     accumulator -= tickSeconds;
                     steps++;
@@ -266,6 +273,7 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             else
             {
                 accumulator = 0;
+                previousEnemyPositions.Clear();
             }
 
             UpdatePlacementPreview();
@@ -566,6 +574,7 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             }
 
             enemies.Clear();
+            previousEnemyPositions.Clear();
             towers.Clear();
             session = new FightSession(configuration, seed, AssaultRules.Default);
             pauseState.ResetForNewRun();
@@ -586,6 +595,35 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             rangeRing.enabled = false;
             SetNotice(GuidingOpening ? FirstBattleHint : string.Empty);
             RefreshInterface();
+        }
+
+        [ContextMenu("Close Forest Bridge")]
+        private void CloseForestBridge()
+        {
+            if (!Application.isPlaying || session == null || configuration.StageId != 1)
+            {
+                return;
+            }
+
+            var bridge = new List<(int X, int Y)>();
+            for (int y = 13; y <= 14; y++)
+            {
+                for (int x = 17; x <= 20; x++)
+                {
+                    bridge.Add((x, y));
+                }
+            }
+
+            session.SetNavigationBlockedCells(bridge);
+        }
+
+        [ContextMenu("Repair Forest Bridge")]
+        private void RepairForestBridge()
+        {
+            if (Application.isPlaying && session != null && configuration.StageId == 1)
+            {
+                session.SetNavigationBlockedCells(Array.Empty<(int X, int Y)>());
+            }
         }
 
         private void SetNotice(string message)

@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/HotUpdate/TowerDefense/Domain/*.cs" Link="Domain/%(Filename)%(Extension)" />
+    <None Include="../../Assets/GameAssets/TowerDefense/Maps/ForestOutpostGrid.bytes" Link="ForestOutpostGrid.bytes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -8,7 +8,6 @@ using Game.HotUpdate.TowerDefense.Data;
 using Game.HotUpdate.TowerDefense.Domain;
 using Game.HotUpdate.TowerDefense.Presentation;
 using Game.Resource;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -174,13 +173,7 @@ namespace Game.HotUpdate.Client
                 var resources = ResourceManager.Instance;
                 var map = await resources.AcquireAsync<Sprite>(plan.Stage.MapAsset, token, true);
                 leases.Add(map);
-                var battleFont = Art.Font;
-                if (resources.IsValid(TowerDefensePrototypeView.HudFontAddress))
-                {
-                    var font = await resources.AcquireAsync<TMP_FontAsset>(TowerDefensePrototypeView.HudFontAddress, token, true);
-                    leases.Add(font);
-                    battleFont = font.Asset;
-                }
+                var battleFont = Art.CampFont ?? Art.Font;
 
                 Texture2D hudAtlas = null;
                 if (resources.IsValid(TowerDefensePrototypeView.HudAssetAddress))

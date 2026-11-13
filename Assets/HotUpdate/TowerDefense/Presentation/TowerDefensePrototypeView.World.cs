@@ -168,7 +168,7 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             var root = new GameObject("Defense Objective").transform;
             root.SetParent(field, false);
             var points = route.Points;
-            var center = World(points[points.Length - 1], 0);
+            var center = World(configuration.NavigationMap?.TargetCenter ?? points[^1], 0);
             root.localPosition = center;
             root.localRotation = Quaternion.LookRotation(center - World(points[points.Length - 2], 0));
             if (!configuration.Objective.HasBase)
@@ -415,7 +415,7 @@ namespace Game.HotUpdate.TowerDefense.Presentation
         private void SynchronizeWorld(float elapsed)
         {
             liveEnemies.Clear();
-            var objectivePosition = World(configuration.Routes[0].Points[^1], .05f);
+            var objectivePosition = World(configuration.NavigationMap?.TargetCenter ?? configuration.Routes[0].Points[^1], .05f);
             foreach (var state in session.Enemies)
             {
                 liveEnemies.Add(state.Id);
@@ -427,7 +427,14 @@ namespace Game.HotUpdate.TowerDefense.Presentation
                 }
 
                 var next = World(state.Position, .05f);
-                var direction = state.AttackingBase ? objectivePosition - next : next - view.Root.transform.localPosition;
+                var position = next;
+                if (previousEnemyPositions.TryGetValue(state.Id, out var previous))
+                {
+                    float fraction = accumulator / (FightSession.TickMilliseconds / 1000f);
+                    position = Vector3.Lerp(World(previous, .05f), next, fraction);
+                }
+
+                var direction = state.AttackingBase ? objectivePosition - position : position - view.Root.transform.localPosition;
                 if (direction.sqrMagnitude > .0001f)
                 {
                     var rotation = Quaternion.LookRotation(direction);
@@ -448,10 +455,11 @@ namespace Game.HotUpdate.TowerDefense.Presentation
                         rotation *= Quaternion.Euler(pitch, 0, 0);
                     }
 
-                    view.Root.transform.rotation = rotation;
+                    view.Root.transform.rotation = state.AttackingBase || elapsed <= 0
+                        ? rotation : Quaternion.RotateTowards(view.Root.transform.rotation, rotation, 720f * elapsed);
                 }
 
-                view.Root.transform.localPosition = next;
+                view.Root.transform.localPosition = position;
                 float health = state.MaxHealth == 0 ? 0 : Mathf.Clamp01((float)state.Health / state.MaxHealth);
                 view.Health.transform.parent.rotation = worldCamera.transform.rotation;
                 view.Health.SetPosition(1, new Vector3(-.32f + health * .64f, 0, 0));

@@ -71,7 +71,7 @@ namespace Game.HotUpdate.Client
         {
             if (visible && hoverFill == null)
             {
-                var layer = new GameObject("HoverFill", typeof(RectTransform));
+                var layer = new GameObject("HoverFill", typeof(RectTransform), typeof(CanvasRenderer));
                 var rect = (RectTransform)layer.transform;
                 rect.SetParent(transform, false);
                 rect.SetAsFirstSibling();

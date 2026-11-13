@@ -117,6 +117,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
     public sealed class FightConfiguration
     {
         internal (float Width, float OriginX, float OriginY)? MapArtFrame { get; set; }
+        internal GridNavigationMap NavigationMap { get; set; }
+        internal GridPathfinding NavigationAlgorithm { get; set; } = GridPathfinding.AStar;
         public int StageId { get; set; }
         public string StageName { get; set; } = "林间哨站";
         public BattleObjective Objective { get; set; } = BattleObjective.Legacy;
@@ -171,6 +173,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
         public string Name { get; set; } = "";
         public int Health { get; set; }
         public int SpeedPerTick { get; set; }
+        public int FootprintCells { get; set; } = 1;
         public int GoldReward { get; set; }
         public int BaseDamage { get; set; }
     }

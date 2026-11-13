@@ -30,6 +30,13 @@ namespace Game.HotUpdate.TowerDefense.Domain
             internal int BatchIndex;
             internal int Health;
             internal Position2 Position;
+            internal (int X, int Y) Cell;
+            internal (int X, int Y) DestinationCell;
+            internal Position2 MoveFrom;
+            internal int MoveProgress;
+            internal int MoveLength;
+            internal int CurrentSpeed;
+            internal bool CrossingCell;
             internal long NextBaseAttackTick;
         }
 
@@ -37,6 +44,10 @@ namespace Game.HotUpdate.TowerDefense.Domain
         private readonly Dictionary<int, EnemyDefinition> enemyDefinitions;
         private readonly Dictionary<int, BuildSlotDefinition> slots;
         private readonly Dictionary<int, RouteDefinition> routes;
+        private readonly GridCrowd gridCrowd;
+        private GridNavigationMap navigation;
+        private HashSet<(int X, int Y)> blockedCells = new HashSet<(int X, int Y)>();
+        private HashSet<(int X, int Y)> requestedBlockedCells;
         private readonly List<Tower> towers = new List<Tower>();
         private readonly List<Enemy> enemies = new List<Enemy>();
         private readonly List<TowerSnapshot> towerSnapshots = new List<TowerSnapshot>();
@@ -71,6 +82,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
         public bool IsPaused { get; private set; }
         public int Kills { get; private set; }
         public int Leaks { get; private set; }
+        public int NavigationVersion { get; private set; }
+        public int TerrainLosses { get; private set; }
         public int DraftPoints => Kills - spentDraftPoints;
         public int DraftPointsRequired { get; private set; }
         public bool AllEnemiesSpawned => batchSpawned && WaveIndex == Configuration.Waves.Length;
@@ -136,6 +149,12 @@ namespace Game.HotUpdate.TowerDefense.Domain
             enemyDefinitions = configuration.Enemies.ToDictionary(value => value.Id);
             slots = configuration.BuildSlots.ToDictionary(value => value.Id);
             routes = configuration.Routes.ToDictionary(value => value.Id);
+            if (configuration.NavigationMap != null)
+            {
+                navigation = configuration.NavigationMap;
+                gridCrowd = new GridCrowd(navigation, configuration.NavigationAlgorithm);
+            }
+
             Gold = configuration.InitialGold;
             BaseLevel = configuration.Objective.HasBase ? 1 : 0;
             BaseMaxHp = BaseHp = configuration.Objective.HasBase ? configuration.BaseHealth : 0;
@@ -144,6 +163,24 @@ namespace Game.HotUpdate.TowerDefense.Domain
             Enemies = enemySnapshots.AsReadOnly();
             CurrentCardOffers = offers.AsReadOnly();
             ChosenCardStacks = new ReadOnlyDictionary<int, int>(cardStacks);
+        }
+
+        /// <summary>Replaces the closed cells on the next battle tick. An empty list repairs the closures.</summary>
+        public bool SetNavigationBlockedCells(IEnumerable<(int X, int Y)> cells)
+        {
+            if (navigation == null)
+            {
+                return false;
+            }
+
+            var requested = new HashSet<(int X, int Y)>(cells);
+            if (requested.Any(cell => !Configuration.NavigationMap.IsWalkable(cell)))
+            {
+                return false;
+            }
+
+            requestedBlockedCells = requested;
+            return true;
         }
 
         public bool CanBuildTower(int slotId, int towerTypeId)
@@ -311,6 +348,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
         private void StepOne()
         {
             Tick++;
+            ApplyNavigationChanges();
             SpawnScheduledEnemies();
 
             foreach (var tower in towers)
@@ -340,10 +378,12 @@ namespace Game.HotUpdate.TowerDefense.Domain
                     Gold = SaturatingAdd(Gold, target.Definition.GoldReward);
                     Kills++;
                     enemies.Remove(target);
+                    gridCrowd?.TryRemove(target.Id);
                     RewardResolvedEnemy(target);
                 }
             }
 
+            AdvanceGridEnemies();
             for (int i = enemies.Count - 1; i >= 0; i--)
             {
                 var enemy = enemies[i];
@@ -425,9 +465,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 var group = groups[i];
                 int age = waveTick - group.StartTick;
                 int due = age < 0 ? 0 : Math.Min(group.Count, 1 + age / group.IntervalTicks);
-                if (emitted[i] < due)
+                if (emitted[i] < due && TrySpawnEnemy(group, batchIndex))
                 {
-                    SpawnEnemy(group, batchIndex);
                     emitted[i]++;
                 }
 
@@ -441,10 +480,23 @@ namespace Game.HotUpdate.TowerDefense.Domain
             }
         }
 
-        private void SpawnEnemy(SpawnGroup group, int batchIndex)
+        private bool TrySpawnEnemy(SpawnGroup group, int batchIndex)
         {
             var definition = enemyDefinitions[group.EnemyId];
             var route = routes[group.RouteId];
+            var position = route.Points[0];
+            (int X, int Y) cell = default;
+            if (gridCrowd != null)
+            {
+                navigation.TryGetCell(position, out cell);
+                if (!gridCrowd.TryAdd(nextEnemyId, cell, definition.FootprintCells))
+                {
+                    return false;
+                }
+
+                position = navigation.GetMovementPoint(cell, definition.FootprintCells);
+            }
+
             enemies.Add(new Enemy
             {
                 Id = nextEnemyId++,
@@ -452,8 +504,138 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 Route = route,
                 BatchIndex = batchIndex,
                 Health = definition.Health,
-                Position = route.Points[0]
+                Position = position,
+                Cell = cell
             });
+            return true;
+        }
+
+        private void AdvanceGridEnemies()
+        {
+            if (gridCrowd == null)
+            {
+                return;
+            }
+
+            gridCrowd.StepWithReservations();
+            foreach (var enemy in enemies)
+            {
+                gridCrowd.TryGetPosition(enemy.Id, out var cell);
+                var destination = navigation.GetMovementPoint(cell, enemy.Definition.FootprintCells);
+                if (!enemy.CrossingCell)
+                {
+                    if (cell == enemy.Cell && enemy.Position.Equals(destination))
+                    {
+                        enemy.CurrentSpeed = 0;
+                        continue;
+                    }
+
+                    enemy.MoveFrom = enemy.Position;
+                    enemy.DestinationCell = cell;
+                    enemy.MoveProgress = 0;
+                    enemy.MoveLength = GridMotion.SegmentLength(enemy.MoveFrom, destination);
+                    enemy.CrossingCell = true;
+                }
+
+                int limit = FollowingLimit(enemy, destination);
+                int acceleration = Math.Max(1, enemy.Definition.SpeedPerTick / 4);
+                int speed = Math.Min(limit, enemy.CurrentSpeed + acceleration);
+                enemy.CurrentSpeed = speed;
+                enemy.MoveProgress += Math.Min(speed, enemy.MoveLength - enemy.MoveProgress);
+                enemy.Position = GridMotion.PositionAt(enemy.MoveFrom, destination, enemy.MoveProgress, enemy.MoveLength);
+                if (enemy.MoveProgress == enemy.MoveLength)
+                {
+                    enemy.Cell = cell;
+                    enemy.CrossingCell = false;
+                    gridCrowd.CompleteMovement(enemy.Id);
+                }
+            }
+        }
+
+        private int FollowingLimit(Enemy enemy, Position2 destination)
+        {
+            int limit = enemy.Definition.SpeedPerTick;
+            foreach (var other in enemies)
+            {
+                if (other == enemy)
+                {
+                    continue;
+                }
+
+                int gap = GridMotion.ForwardGap(enemy.Position, destination, other.Position);
+                int footprint = Math.Max(enemy.Definition.FootprintCells, other.Definition.FootprintCells);
+                bool rolling = other.CurrentSpeed > 0 && other.MoveLength >= navigation.CellSize && enemy.MoveLength >= navigation.CellSize;
+                int spacing = rolling ? navigation.CellSize : GridMotion.FollowingGap(navigation.CellSize);
+                int clearance = spacing + (footprint - 1) * navigation.CellSize;
+                if (gap > 0 && gap <= clearance + navigation.CellSize)
+                {
+                    limit = Math.Min(limit, GridMotion.FollowingSpeed(gap, clearance, other.CurrentSpeed));
+                }
+            }
+
+            return limit;
+        }
+
+        private void ApplyNavigationChanges()
+        {
+            var requested = requestedBlockedCells;
+            requestedBlockedCells = null;
+            if (requested == null || blockedCells.SetEquals(requested))
+            {
+                return;
+            }
+
+            var updated = Configuration.NavigationMap.WithBlockedCells(requested);
+            for (int index = enemies.Count - 1; index >= 0; index--)
+            {
+                var enemy = enemies[index];
+                var origin = enemy.Cell;
+                var destination = enemy.DestinationCell;
+                int footprint = enemy.Definition.FootprintCells;
+                bool inDestination = enemy.CrossingCell && (long)enemy.MoveProgress * 2 >= enemy.MoveLength;
+                var current = inDestination ? destination : origin;
+                if (!Fits(updated, current, footprint))
+                {
+                    gridCrowd.TryRemove(enemy.Id);
+                    enemies.RemoveAt(index);
+                    TerrainLosses++;
+                    RewardResolvedEnemy(enemy);
+                }
+                else if (enemy.CrossingCell && !Fits(updated, destination, footprint))
+                {
+                    gridCrowd.CancelMovement(enemy.Id);
+                }
+            }
+
+            foreach (var enemy in enemies)
+            {
+                if (enemy.CrossingCell && gridCrowd.TryGetPosition(enemy.Id, out var reserved) && reserved != enemy.DestinationCell)
+                {
+                    enemy.CrossingCell = false;
+                    enemy.CurrentSpeed = 0;
+                }
+            }
+
+            blockedCells = requested;
+            navigation = updated;
+            NavigationVersion++;
+            gridCrowd.ReplaceTerrain(updated);
+        }
+
+        private static bool Fits(GridNavigationMap map, (int X, int Y) anchor, int footprint)
+        {
+            for (int y = 0; y < footprint; y++)
+            {
+                for (int x = 0; x < footprint; x++)
+                {
+                    if (!map.IsWalkable((anchor.X + x, anchor.Y + y)))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         private static long DistanceSquared(Position2 first, Position2 second)
@@ -474,12 +656,18 @@ namespace Game.HotUpdate.TowerDefense.Domain
         private void RecordLeak(Enemy enemy, int index)
         {
             enemies.RemoveAt(index);
+            gridCrowd?.TryRemove(enemy.Id);
             Leaks++;
             RewardResolvedEnemy(enemy);
         }
 
-        private static bool AtObjective(Enemy enemy)
+        private bool AtObjective(Enemy enemy)
         {
+            if (gridCrowd != null)
+            {
+                return !enemy.CrossingCell && gridCrowd.AtGoal(enemy.Id);
+            }
+
             return enemy.Position.Equals(enemy.Route.Points[^1]);
         }
 
@@ -521,7 +709,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
             long range = Range(tower.Definition, tower.Level);
             foreach (var enemy in enemies)
             {
-                long distanceToGoal = DistanceSquared(enemy.Position, enemy.Route.Points[^1]);
+                long distanceToGoal = DistanceSquared(enemy.Position, Configuration.NavigationMap?.TargetCenter ?? enemy.Route.Points[^1]);
                 if (DistanceSquared(enemy.Position, tower.Slot.Position) <= range * range && distanceToGoal < remaining)
                 {
                     best = enemy;
@@ -729,6 +917,18 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 Require(value.Routes.All(route => route.Points[^1].Equals(exit)), "Escape routes must end at the same portal.");
             }
 
+            if (value.NavigationMap is GridNavigationMap navigation)
+            {
+                Require(value.Objective.Type == BattleObjectiveType.DefendBase && value.RelayRouteId == 0,
+                    "Circular grid navigation requires a base objective without a route checkpoint.");
+                var field = GridFlowField.ToAny(navigation, navigation.TargetBoundary);
+                foreach (var route in value.Routes)
+                {
+                    Require(navigation.TryGetCell(route.Points[0], out var cell) && field.TryGetNextStep(cell, out _),
+                        "Each entrance must be able to reach the target boundary.");
+                }
+            }
+
             var gridPositions = value.BuildGridStep > 0 ? new HashSet<Position2>() : null;
             foreach (var slot in value.BuildSlots)
             {
@@ -755,6 +955,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
             foreach (var enemy in value.Enemies)
             {
                 Require(enemy.Health > 0 && enemy.SpeedPerTick > 0 && enemy.SpeedPerTick <= 1000000, "Invalid enemy health/speed.");
+                Require(enemy.FootprintCells >= 1 && enemy.FootprintCells <= 3, "Enemy footprint must be between one and three cells wide.");
                 Require(enemy.GoldReward >= 0 && enemy.BaseDamage > 0, "Invalid enemy rewards/base damage.");
             }
 
