@@ -44,7 +44,7 @@ namespace Game.HotUpdate
 
             host = gameHost;
             options = (gameHost as IGameContextHost)?.StartupContext as GameStartupOptions ?? new GameStartupOptions();
-            await InitializeManagersAsync(token);
+            InitializeManagers(token);
             await StartGameAsync(token);
             token.ThrowIfCancellationRequested();
             if (stopped)
@@ -56,7 +56,7 @@ namespace Game.HotUpdate
             host.ReportReady(Version);
         }
 
-        private Task InitializeManagersAsync(CancellationToken token)
+        private void InitializeManagers(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             managersStarted = true;
@@ -70,13 +70,12 @@ namespace Game.HotUpdate
             DataManager.Instance.Initialize(LoadDataBytesAsync);
             GameSettings.Instance.Initialize();
 
-            UIManager.Instance.SetAssetLoader(new YooAssetUIAssetLoader(ResourceManager.Instance));
-            UIManager.Instance.Initialize();
+            var ui = UIManager.Instance;
+            ui.SetAssetLoader(new YooAssetUIAssetLoader(ResourceManager.Instance));
+            ui.Initialize();
             GpuAnimatorManager.Instance.Initialize();
             EntityManager.Instance.Initialize();
             WorldManager.Instance.Initialize();
-
-            return Task.CompletedTask;
         }
 
         private async Task StartGameAsync(CancellationToken token)
@@ -140,33 +139,53 @@ namespace Game.HotUpdate
             }
 
             stopped = true;
-            if (managersStarted)
+            try
             {
                 client?.Dispose();
-                client = null;
-                ReleaseManagers();
-                managersStarted = false;
             }
+            finally
+            {
+                client = null;
+                if (managersStarted)
+                {
+                    ReleaseManagers();
+                }
 
-            host?.Log("HOT_UPDATE_STOPPED");
-            host = null;
-            options = null;
+                host?.Log("HOT_UPDATE_STOPPED");
+                host = null;
+                options = null;
+            }
         }
 
-        private void ReleaseManagers()
+        private static void ReleaseManagers()
         {
-            GameSettings.Release();
             WorldManager.Release();
             EntityManager.Release();
             GpuAnimatorManager.Release();
             UIManager.Release();
+            DisposeManager<GameSettings>();
+            DisposeManager<DataManager>();
             AudioManager.Release();
-            GameSceneManager.Release();
-            InputManager.Release();
-            LocalStorageManager.Release();
-            DataManager.Release();
-            TimerManager.Release();
-            EventManager.Release();
+            DisposeManager<GameSceneManager>();
+            DisposeManager<InputManager>();
+            DisposeManager<LocalStorageManager>();
+            DisposeManager<TimerManager>();
+            DisposeManager<EventManager>();
+        }
+
+        private static void DisposeManager<T>() where T : Singleton<T>, new()
+        {
+            if (Singleton<T>.TryGetInstance(out var manager))
+            {
+                try
+                {
+                    manager.Dispose();
+                }
+                catch (Exception error)
+                {
+                    Debug.LogException(error);
+                }
+            }
         }
     }
 }

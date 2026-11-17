@@ -52,10 +52,9 @@ namespace Game
 
         private async Task InitializeAsync(CancellationToken token)
         {
-            GameHotUpdate current = null;
             try
             {
-                current = new GameHotUpdate(resourceMode, simulateResourcesInEditor);
+                var current = new GameHotUpdate(resourceMode, simulateResourcesInEditor);
                 hotUpdate = current;
                 // 先初始化资源文件系统；发行版本、清单和下载稍后由热更流程决定。
                 if (!await ResourceManager.Instance.InitializePackageAsync(current.CreateResourceParameters(), token))
@@ -77,24 +76,36 @@ namespace Game
             }
             catch (Exception error)
             {
-                if (ReferenceEquals(hotUpdate, current))
+                if (!token.IsCancellationRequested)
                 {
                     State = StartupState.Failed;
                     startupError = error.Message;
                     Debug.LogException(error);
+                    StopServices();
                 }
             }
         }
 
         protected override void OnExit()
         {
-            var stopping = cts;
+            State = StartupState.NotStarted;
+            try
+            {
+                startupScreen?.Dispose();
+            }
+            finally
+            {
+                startupScreen = null;
+                StopServices();
+            }
+        }
+
+        private void StopServices()
+        {
+            using var stopping = cts;
             cts = null;
-            startupScreen?.Dispose();
-            startupScreen = null;
             hotUpdate?.Dispose();
             hotUpdate = null;
-            State = StartupState.NotStarted;
             try
             {
                 stopping?.Cancel();
@@ -104,9 +115,20 @@ namespace Game
                 Debug.LogException(error);
             }
 
-            HotUpdateManager.Release();
-            ResourceManager.Release();
-            stopping?.Dispose();
+            try
+            {
+                if (HotUpdateManager.TryGetInstance(out var update))
+                {
+                    update.Dispose();
+                }
+            }
+            finally
+            {
+                if (ResourceManager.TryGetInstance(out var resources))
+                {
+                    resources.Dispose();
+                }
+            }
         }
 
         private void OnApplicationPause(bool paused)

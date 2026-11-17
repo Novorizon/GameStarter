@@ -149,7 +149,7 @@ namespace Game.HotUpdate
             }
         }
 
-        public void Dispose()
+        public override void Dispose()
         {
             if (disposed)
             {
@@ -163,7 +163,7 @@ namespace Game.HotUpdate
             finally
             {
                 disposed = true;
-                ReleaseInstance(this);
+                base.Release();
             }
         }
     }

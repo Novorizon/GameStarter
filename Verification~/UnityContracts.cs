@@ -60,10 +60,6 @@ namespace UnityEngine
         public static void ResetSingletonsForPlay()
         {
             var core = AppDomain.CurrentDomain.GetAssemblies().Single(assembly => assembly.GetName().Name == "Game.Framework.Core");
-            var state = core.GetType("Game.Framework.SingletonRuntimeState");
-            state.GetField("IsQuitting", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, false);
-            var epoch = state.GetField("Epoch", BindingFlags.Static | BindingFlags.NonPublic);
-            epoch.SetValue(null, (int)epoch.GetValue(null) + 1);
             core.GetType("Game.Framework.EditorStaticReset")?.GetMethod("RestoreDeclaredValues").Invoke(null, null);
         }
 
