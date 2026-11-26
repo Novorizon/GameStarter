@@ -9,41 +9,20 @@ namespace UI
 {
     public interface IUIAssetLoader
     {
-        Task<UnityEngine.GameObject> LoadPrefabAsync(string path);
-        void ReleasePrefab(UnityEngine.GameObject prefab);
-    }
-
-    public interface ICancellableUIAssetLoader : IUIAssetLoader
-    {
-        Task<UnityEngine.GameObject> LoadPrefabAsync(string path, CancellationToken token);
+        Task<UnityEngine.GameObject> LoadAsync(string location, CancellationToken token = default);
+        void Release(UnityEngine.GameObject prefab);
     }
 
     public sealed class UIManager : MonoSingleton<UIManager>
     {
         private bool initialized;
-        public bool IsInitialized => initialized;
-        public void SetAssetLoader(IUIAssetLoader loader)
+        public static bool IsInitialized => TryGetInstance(out var current) && current.initialized;
+        public static bool Initialize(IUIAssetLoader loader)
         {
-        }
-
-        protected override void OnExit()
-        {
-            ManagerContracts.UIRelease = ShutdownAsync();
-        }
-
-        public async Task ShutdownAsync()
-        {
-            await ManagerContracts.UIShutdown;
-            initialized = false;
-            ManagerContracts.Cleanup.Add("ui");
-        }
-
-        protected override void OnStart() => Initialize();
-        public override void Initialize()
-        {
-            if (initialized)
+            var current = Instance;
+            if (current == null || current.initialized || loader == null)
             {
-                return;
+                return false;
             }
 
             if (ManagerContracts.UIFailure != null)
@@ -51,8 +30,36 @@ namespace UI
                 throw ManagerContracts.UIFailure;
             }
 
-            initialized = true;
+            current.initialized = true;
             ManagerContracts.Calls.Add("ui");
+            return true;
         }
+
+        protected override void OnExit()
+        {
+            ManagerContracts.UIRelease = ShutdownInternalAsync();
+        }
+
+        public static Task ShutdownAsync() => TryGetInstance(out var current)
+            ? current.ShutdownInternalAsync()
+            : Task.CompletedTask;
+
+        private async Task ShutdownInternalAsync()
+        {
+            await ManagerContracts.UIShutdown;
+            initialized = false;
+            ManagerContracts.Cleanup.Add("ui");
+        }
+
+    }
+
+    public sealed class TestUIAssetLoader : IUIAssetLoader
+    {
+        public Task<UnityEngine.GameObject> LoadAsync(string location, CancellationToken token = default)
+        {
+            return Task.FromResult<UnityEngine.GameObject>(null);
+        }
+
+        public void Release(UnityEngine.GameObject prefab) { }
     }
 }

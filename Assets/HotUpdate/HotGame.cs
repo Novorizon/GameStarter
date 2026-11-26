@@ -10,127 +10,106 @@ using Game.Framework.HotUpdate;
 using Game.Framework.Input;
 using Game.Framework.Storage;
 using Game.Framework.Timing;
-using Game.Resource;
-using Game.HotUpdate.Client;
 using UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using GameSceneManager = Game.Framework.Scenes.SceneManager;
+using UnityEngine.Scripting;
 
 namespace Game.HotUpdate
 {
-    /// <summary>热更业务入口：准备公共系统，再进入业务；与 GameEntry 使用相同的启动函数名称。</summary>
-    public sealed partial class HotGame : IGameModule, IGameApplicationEvents
+    /// <summary>HybridCLR 代码热更入口：初始化通用游戏系统，不绑定具体业务流程。</summary>
+    [Preserve]
+    public sealed class HotGame : IGame, IGameApplicationEvents
     {
-        private const string Version = "1.0.0";
+        private const string Version = "1.0.2";
         private IGameHost host;
-        private GameStartupOptions options;
         private bool stopped;
         private bool managersStarted;
-        private ClientFlow client;
 
+        /// <summary>初始化热更代码使用的通用系统，并向主包报告 HotGame 已就绪。</summary>
         public async Task InitializeAsync(IGameHost gameHost, CancellationToken token)
         {
             if (gameHost == null)
             {
-                throw new ArgumentNullException(nameof(gameHost));
+                Debug.LogWarning("HotGame requires a game host.");
+                return;
             }
 
-            token.ThrowIfCancellationRequested();
-            if (stopped)
+            if (stopped || token.IsCancellationRequested)
             {
-                throw new OperationCanceledException("Hot update module has stopped.");
+                return;
             }
 
             host = gameHost;
-            options = (gameHost as IGameContextHost)?.StartupContext as GameStartupOptions ?? new GameStartupOptions();
-            InitializeManagers(token);
-            await StartGameAsync(token);
-            token.ThrowIfCancellationRequested();
-            if (stopped)
+            try
             {
-                throw new OperationCanceledException("Hot update module has stopped.");
+                if (!InitializeManagers())
+                {
+                    Shutdown();
+                    return;
+                }
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                Shutdown();
+                return;
             }
 
-            host.Log("HOT_UPDATE_READY " + Version);
+            if (stopped || token.IsCancellationRequested)
+            {
+                Shutdown();
+                return;
+            }
+
+            if (!await GameLogin.OpenAsync(token))
+            {
+                Shutdown();
+                return;
+            }
+
+            host.Log("HOT_GAME_READY " + Version);
             host.ReportReady(Version);
         }
 
-        private void InitializeManagers(CancellationToken token)
+        /// <summary>装配公共系统；场景由实际业务按需加载，不预先创建场景服务。</summary>
+        private bool InitializeManagers()
         {
-            token.ThrowIfCancellationRequested();
             managersStarted = true;
             EventManager.Instance.Initialize();
             TimerManager.Instance.Initialize();
-            LocalStorageManager.Instance.Initialize();
-            var source = options.InputActions as InputActionAsset ?? Resources.Load<InputActionAsset>("InputActions");
-            InputManager.Instance.Initialize(source, source != null ? options.InitialInputMap : null);
-            GameSceneManager.Instance.Initialize(ResourceManager.Instance.CreateSceneLoader());
-            AudioManager.Instance.Initialize();
-            DataManager.Instance.Initialize(LoadDataBytesAsync);
-            GameSettings.Instance.Initialize();
-
-            var ui = UIManager.Instance;
-            ui.SetAssetLoader(new YooAssetUIAssetLoader(ResourceManager.Instance));
-            ui.Initialize();
-            GpuAnimatorManager.Instance.Initialize();
-            EntityManager.Instance.Initialize();
-            WorldManager.Instance.Initialize();
-        }
-
-        private async Task StartGameAsync(CancellationToken token)
-        {
-            // 先把完整 cfg.Tables 交给 DataManager，再启动业务。
-            await LoadTablesAsync(token);
-            token.ThrowIfCancellationRequested();
-            var tables = DataManager.Instance.Get<cfg.Tables>();
-            ValidateNativeSchema(tables);
-
-            var example = tables.TbExample.Get(1);
-            host.Log("LUBAN_EXAMPLE " + example.Id + " " + example.Name);
-            client = new ClientFlow();
-            await client.StartAsync(tables, token);
-        }
-
-        partial void ValidateNativeSchema(cfg.Tables tables);
-
-        private static async Task LoadTablesAsync(CancellationToken token)
-        {
-            await DataManager.Instance.LoadAsync<cfg.Tables>(CreateTables, GameDataPaths.ManifestLocation, token);
-            token.ThrowIfCancellationRequested();
-        }
-
-        // DataManager 加载好文件后调用此方法；返回的 Tables 会由它保存。
-        private static cfg.Tables CreateTables(Func<string, Luban.ByteBuf> readTable)
-        {
-            // readTable 是框架传进来的读表方法，Luban 用它读取每张表的二进制数据。
-            return new cfg.Tables(readTable);
-        }
-
-        private static async Task<byte[]> LoadDataBytesAsync(string location, CancellationToken token)
-        {
-            using (var asset = await ResourceManager.Instance.AcquireAsync<TextAsset>(location, token))
+            LocalStorage.Initialize();
+            var source = Resources.Load<InputActionAsset>("InputActions");
+            InputManager.Instance.Initialize(source, source != null ? "Gameplay" : null);
+            DataManager.Initialize();
+            GameSettings.Initialize();
+            if (!UIManager.Initialize(new YooAssetUIAssetLoader()))
             {
-                return asset.Asset.bytes;
+                return false;
             }
+
+            return Ecs.Initialize() != null;
         }
 
+        /// <summary>应用进入暂停时保存已初始化的游戏设置。</summary>
         public void OnApplicationPause(bool paused)
         {
-            if (paused && GameSettings.TryGetInstance(out var settings))
+            if (paused && GameSettings.IsInitialized)
             {
-                settings.Save();
+                GameSettings.Save();
             }
         }
 
+        /// <summary>应用失去焦点时保存已初始化的游戏设置。</summary>
         public void OnApplicationFocus(bool focused)
         {
-            if (!focused && GameSettings.TryGetInstance(out var settings))
+            if (!focused && GameSettings.IsInitialized)
             {
-                settings.Save();
+                GameSettings.Save();
             }
         }
 
+        /// <summary>释放 HotGame 初始化的通用系统；UI 和资源系统由主包 HotUpdateManager 按异步顺序关闭。</summary>
         public void Shutdown()
         {
             if (stopped)
@@ -139,53 +118,23 @@ namespace Game.HotUpdate
             }
 
             stopped = true;
-            try
+            if (managersStarted)
             {
-                client?.Dispose();
+                managersStarted = false;
+                WorldManager.Release();
+                EntityManager.Release();
+                GpuAnimatorManager.Release();
+                GameSettings.Shutdown();
+                DataManager.Reset();
+                AudioManager.Release();
+                InputManager.Release();
+                LocalStorage.Reset();
+                TimerManager.Release();
+                EventManager.Release();
             }
-            finally
-            {
-                client = null;
-                if (managersStarted)
-                {
-                    ReleaseManagers();
-                }
 
-                host?.Log("HOT_UPDATE_STOPPED");
-                host = null;
-                options = null;
-            }
-        }
-
-        private static void ReleaseManagers()
-        {
-            WorldManager.Release();
-            EntityManager.Release();
-            GpuAnimatorManager.Release();
-            UIManager.Release();
-            DisposeManager<GameSettings>();
-            DisposeManager<DataManager>();
-            AudioManager.Release();
-            DisposeManager<GameSceneManager>();
-            DisposeManager<InputManager>();
-            DisposeManager<LocalStorageManager>();
-            DisposeManager<TimerManager>();
-            DisposeManager<EventManager>();
-        }
-
-        private static void DisposeManager<T>() where T : Singleton<T>, new()
-        {
-            if (Singleton<T>.TryGetInstance(out var manager))
-            {
-                try
-                {
-                    manager.Dispose();
-                }
-                catch (Exception error)
-                {
-                    Debug.LogException(error);
-                }
-            }
+            host?.Log("HOT_GAME_STOPPED");
+            host = null;
         }
     }
 }

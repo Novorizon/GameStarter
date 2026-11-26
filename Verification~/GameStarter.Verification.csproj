@@ -38,13 +38,11 @@
     <ProjectReference Include="Managers/Data/Data.csproj" />
     <ProjectReference Include="Managers/ECS/ECS.csproj" />
     <ProjectReference Include="Managers/Gpu/Gpu.csproj" />
-    <ProjectReference Include="Managers/HotManager/HotManager.csproj" />
     <ProjectReference Include="Managers/Input/Input.csproj" />
     <ProjectReference Include="Managers/Network/Network.csproj" />
     <ProjectReference Include="Managers/NetworkUnity/NetworkUnity.csproj" />
     <ProjectReference Include="Managers/Resources/Resources.csproj" />
     <ProjectReference Include="Managers/UI/UI.csproj" />
-    <ProjectReference Include="Startup/Startup.csproj" />
     <ProjectReference Include="Managers/InputSystem/InputSystem.csproj" />
   </ItemGroup>
 </Project>

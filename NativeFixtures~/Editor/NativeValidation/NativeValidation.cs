@@ -5,6 +5,7 @@ using HybridCLR.Settings;
 using Game.Framework.HotUpdate;
 using Game.Framework.HotUpdate.Editor;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace Game.Editor
@@ -82,19 +83,18 @@ namespace Game.Editor
         private static void Poll()
         {
             bool active = GameEntry.TryGetInstance(out var entry);
-            bool ready = active && entry.State == StartupState.Ready;
-            bool failed = active && entry.State == StartupState.Failed;
-            if (!ready && !failed && DateTime.UtcNow < deadline)
+            var startup = active ? GameEntryValidation.ReadStartup(entry) : default;
+            if (!startup.Ready && !startup.Failed && DateTime.UtcNow < deadline)
             {
                 return;
             }
 
             EditorApplication.update -= Poll;
             SessionState.SetBool(SmokeRunning, false);
-            WriteReport("editor", ready, ready ? "GAME_STARTER_READY" : active ? entry.StartupMessage : "Startup timed out");
+            WriteReport("editor", startup.Ready, startup.Ready ? "GAME_STARTER_READY" : startup.Message ?? "Startup timed out");
             if (Application.isBatchMode)
             {
-                EditorApplication.Exit(ready ? 0 : 1);
+                EditorApplication.Exit(startup.Ready ? 0 : 1);
             }
             else
             {
@@ -102,25 +102,9 @@ namespace Game.Editor
             }
         }
 
-        public static async void GenerateTables()
-        {
-            try
-            {
-                await GameDataSetup.GenerateTablesAsync();
-                WriteReport("generation", true, "LUBAN_GENERATED");
-                EditorApplication.Exit(0);
-            }
-            catch (Exception error)
-            {
-                Debug.LogException(error);
-                WriteReport("generation", false, error.ToString());
-                EditorApplication.Exit(1);
-            }
-        }
-
         public static void BuildHybridPlayer()
         {
-            GameReleaseBuild.RunNativeValidationBuild(GameDataSetup.BuildNewPlayer);
+            GameDataSetup.BuildNewPlayer();
             WriteReport("player-build", true, "PLAYER_BUILD_VERIFIED");
         }
 
@@ -130,35 +114,80 @@ namespace Game.Editor
             GameDataSetup.BuildResources();
             var hybrid = HybridCLRSettings.instance;
             bool previous = hybrid.enable;
-            hybrid.enable = false;
-            HybridCLRSettings.Save();
+            string sceneFolder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "LocalSourceScenes"));
             try
             {
-                Directory.CreateDirectory("Builds/LocalSource");
-                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                string[] scenes = string.IsNullOrEmpty(sceneFolder)
+                    ? Array.Empty<string>()
+                    : EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => CopyOfflineScene(scene.path, sceneFolder)).ToArray();
+                if (scenes.Length > 0 && scenes.All(scene => scene != null))
                 {
-                    scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
-                    locationPathName = "Builds/LocalSource/GameStarter.exe",
-                    target = BuildTarget.StandaloneWindows64,
-                    extraScriptingDefines = new[] { "NOVORIZON_COMPILED_GAME" },
-                    options = BuildOptions.StrictMode
-                });
-                if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
-                {
-                    throw new InvalidOperationException("Local-source Player build failed.");
+                    hybrid.enable = false;
+                    HybridCLRSettings.Save();
+                    Directory.CreateDirectory("Builds/LocalSource");
+                    var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                    {
+                        scenes = scenes,
+                        locationPathName = "Builds/LocalSource/GameStarter.exe",
+                        target = BuildTarget.StandaloneWindows64,
+                        options = BuildOptions.StrictMode
+                    });
+                    if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                    {
+                        return;
+                    }
                 }
+
+                throw new InvalidOperationException("Local-source Player build failed.");
             }
             finally
             {
                 hybrid.enable = previous;
                 HybridCLRSettings.Save();
+                if (!string.IsNullOrEmpty(sceneFolder))
+                {
+                    AssetDatabase.DeleteAsset(sceneFolder);
+                }
             }
         }
 
-        public static void ExportPatch()
+        /// <summary>用现有场景字段配置离线验收包。只保存构建使用的场景副本。</summary>
+        private static string CopyOfflineScene(string sourcePath, string sceneFolder)
         {
-            GameReleaseBuild.RunNativeValidationBuild(() => GameReleaseBuild.ExportSignedUpdateTo("Artifacts/NativeValidation/Publish"));
-            WriteReport("patch-export", true, "SIGNED_UPDATE_EXPORTED");
+            string scenePath = sceneFolder + "/" + Path.GetFileName(sourcePath);
+            if (!AssetDatabase.CopyAsset(sourcePath, scenePath))
+            {
+                Debug.LogError("Could not copy build scene: " + sourcePath);
+                return null;
+            }
+
+            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+            try
+            {
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    foreach (var entry in root.GetComponentsInChildren<GameEntry>(true))
+                    {
+                        using var settings = new SerializedObject(entry);
+                        settings.FindProperty("enableHotUpdate").boolValue = false;
+                        settings.FindProperty("enableHotGame").boolValue = false;
+                        settings.FindProperty("resourceMode").intValue = (int)ResourceMode.Offline;
+                        settings.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                }
+
+                if (EditorSceneManager.SaveScene(scene))
+                {
+                    return scenePath;
+                }
+
+                Debug.LogError("Could not save local-source build scene: " + scenePath);
+                return null;
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
         }
 
         private static void WriteReport(string phase, bool success, string detail)

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Game;
@@ -45,8 +44,8 @@ internal static partial class Program
         Check("a cleanup failure cannot skip later manager releases", EntryCleanupFailure);
         Check("manager asynchronous cleanup stays inside managers", EntryRestartWaitsForCleanup);
         Check("entry releases global managers without ownership bookkeeping", EntryBorrowsManagers);
-        Check("entry prepares project input asset and uses one byte loader and releases each data asset lease", EntryInputAndData);
-        Check("UI adapter retains prefab leases until the UI factory releases them", UILeaseOwnership);
+        Check("HotGame loads its input asset and releases each data asset", EntryInputAndData);
+        Check("UI adapter retains each prefab reference until the UI factory releases it", UIResourceOwnership);
         Check("quit and destroy do not rerun OnExit or create unused managers", EntryCleanupAfterReferenceReset);
         Check("exit reentry does not run cleanup twice", EntryShutdownReentry);
         Check("hot startup owns ordinary manager creation", HotOwnsManagers);
@@ -56,20 +55,17 @@ internal static partial class Program
         Check("cancelled hot startup cannot report readiness", HotEntryCancelled);
         Check("ordinary manager failure prevents game readiness", HotEntryFailure);
         Check("stopped hot entry cannot initialize or report readiness", HotEntryStopped);
-        Check("GameEntry stays Starting until hot initialization finishes", EntryWaitsForHot);
+        Check("startup stays pending until hot initialization finishes", EntryWaitsForHot);
         Check("GameEntry can select the compiled game module path", EntryHotDisabled);
         Check("GameEntry exit cancels hot startup before releasing services", EntryHotCancellation);
         Check("hot initialization failure fails GameEntry", EntryHotFailure);
         Check("central entry shutdown precedes editor reset and fresh scene startup", EntryAutomaticReset);
-        Check("resource setup and hot manager configuration have no update or business side effects", IndependentHotUpdateStartup);
-        Check("resource filesystem failure blocks hot manager creation", WarmupFailure);
-        Check("resource filesystem completion precedes hot manager configuration and update work", WarmupOrdering);
-        Check("hot workflow cannot create an uninitialized hot manager implicitly", UnconfiguredHotWorkflow);
-        Check("entry cancels pending filesystem setup before creating hot services and allows a fresh run", IndependentStartupCancellation);
+        Check("release configuration has no update or business side effects", IndependentHotUpdateStartup);
+        Check("unavailable packaged resources prevent entering the game", PackagedResourceFailure);
+        Check("release startup waits for resource preparation before entering the game", ResourcePreparationOrdering);
+        Check("entry cancels pending resource preparation and allows a fresh run", IndependentStartupCancellation);
+        Check("resource-only startup uses packaged resources when the CDN is unconfigured", UnconfiguredResourceCdn);
         Check("late download progress cannot replace Ready or alter a restarted startup owner", IndependentStartupProgress);
-        Check("offline startup disables remote releases and rejects cached online content", IndependentOfflinePolicy);
-        Check("online startup forwards remote policy and binds host resource parameters", IndependentOnlinePolicy);
-        Check("cancelled resource reconfiguration cannot destroy a newer package after delayed shutdown", CancelledResourceReconfiguration);
         Check("catalog resolves dependencies once and before consumers", CatalogOrder);
         Check("catalog detects missing and circular dependencies", InvalidCatalog);
         Check("installer resumes after request handles are lost on reload", InstallerReload);
@@ -85,26 +81,29 @@ internal static partial class Program
     // Test orchestration only: production startup is driven by GameEntry.OnStart.
     private static async Task WaitForEntryReadyAsync(GameEntry entry)
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var ownerField = typeof(GameEntry).GetField("hotUpdate", flags);
-        var owner = ownerField.GetValue(entry);
         var task = entry.StartupTask;
-        if (owner == null || task == null)
+        if (task == null)
         {
             throw new InvalidOperationException("Entry has not started.");
         }
 
-        await task;
-        if (!ReferenceEquals(owner, ownerField.GetValue(entry)))
+        var result = await task;
+        if (!ReferenceEquals(task, entry.StartupTask))
         {
             throw new OperationCanceledException("Entry lifetime ended.");
         }
 
-        if (entry.State != StartupState.Ready)
+        if (result != HotUpdateResult.Ready)
         {
             throw new InvalidOperationException("Entry did not become ready.");
         }
     }
+
+    private static bool StartupReady(GameEntry entry) =>
+        entry.StartupTask != null && entry.StartupTask.IsCompletedSuccessfully && entry.StartupTask.Result == HotUpdateResult.Ready;
+
+    private static bool StartupFailed(GameEntry entry) =>
+        entry.StartupTask != null && entry.StartupTask.IsCompleted && entry.StartupTask.Result != HotUpdateResult.Ready;
 
     private static void Check(string name, Action test)
     {
@@ -174,7 +173,7 @@ internal static partial class Program
     {
         ResetEntry();
         var first = new GameObject().AddComponent<GameEntry>();
-        Equal(StartupState.Ready, first.State);
+        True(StartupReady(first));
         True(ReferenceEquals(first, GameEntry.Instance));
         var second = new GameObject().AddComponent<GameEntry>();
         True(second == null);
@@ -197,18 +196,19 @@ internal static partial class Program
         True(!ReferenceEquals(entry, next));
         True(ReferenceEquals(next, GameEntry.Instance));
         Complete(WaitForEntryReadyAsync(next));
-        Equal(StartupState.Ready, next.State);
+        True(StartupReady(next));
         ResetEntry();
     }
 
-    private static GameEntry CreateEntry(bool hotUpdate = true, ResourceMode resourceMode = ResourceMode.Online)
+    private static GameEntry CreateEntry(bool enableHotGame = true, ResourceMode resourceMode = ResourceMode.Online, string resourceCdnUrl = null)
     {
         var go = new GameObject { activeInHierarchy = false };
         var entry = go.AddComponent<GameEntry>();
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        typeof(GameEntry).GetField("initializeHotUpdate", flags).SetValue(entry, hotUpdate);
+        typeof(GameEntry).GetField("enableHotGame", flags).SetValue(entry, enableHotGame);
         typeof(GameEntry).GetField("resourceMode", flags).SetValue(entry, resourceMode);
         typeof(GameEntry).GetField("simulateResourcesInEditor", flags).SetValue(entry, false);
+        typeof(GameEntry).GetField("resourceCdnUrl", flags).SetValue(entry, resourceCdnUrl);
         go.activeInHierarchy = true;
         UObject.Invoke(entry, "Awake");
         return entry;
@@ -218,7 +218,7 @@ internal static partial class Program
     {
         ResetEntry();
         var entry = CreateEntry();
-        Equal(StartupState.Ready, entry.State);
+        True(StartupReady(entry));
         Equal("resources,storage,input,scenes,audio,ui,gpu,entities,worlds,tables", string.Join(",", ManagerContracts.Calls));
         True(Game.Framework.Event.EventManager.IsCreated && Game.Framework.Timing.TimerManager.IsCreated);
         _ = GameEntry.Instance;
@@ -232,7 +232,7 @@ internal static partial class Program
         ResetEntry();
         UnityEngine.Resources.Assets["NetworkSettings"] = new Game.Framework.Network.Unity.NetworkSettings();
         var entry = CreateEntry();
-        Equal(StartupState.Ready, entry.State);
+        True(StartupReady(entry));
         Equal("resources,storage,input,scenes,audio,ui,gpu,entities,worlds,tables", string.Join(",", ManagerContracts.Calls));
         ResetEntry();
     }
@@ -243,9 +243,10 @@ internal static partial class Program
         ManagerContracts.ResourceInitialization = Task.FromResult(false);
         int errors = Debug.Exceptions.Count;
         var entry = CreateEntry();
-        Equal(StartupState.Failed, entry.State);
+        True(StartupFailed(entry));
         Equal("resources", string.Join(",", ManagerContracts.Calls));
-        Equal(errors + 1, Debug.Exceptions.Count);
+        Equal(errors, Debug.Exceptions.Count);
+        True(HotUpdateManager.StartupMessage.Contains("游戏资源不可用"));
         ResetEntry();
     }
 
@@ -255,7 +256,7 @@ internal static partial class Program
         var pending = new TaskCompletionSource<bool>();
         ManagerContracts.ResourceInitialization = pending.Task;
         var entry = CreateEntry();
-        Equal(StartupState.Starting, entry.State);
+        True(!entry.StartupTask.IsCompleted);
         UObject.Destroy(entry.gameObject);
         pending.SetResult(true);
         Equal("resources", string.Join(",", ManagerContracts.Calls));
@@ -268,7 +269,7 @@ internal static partial class Program
         ResetEntry();
         ManagerContracts.UIFailure = new InvalidOperationException("UI initialization failed");
         var entry = CreateEntry();
-        Equal(StartupState.Failed, entry.State);
+        True(StartupFailed(entry));
         True(!ManagerContracts.Calls.Contains("tables"));
         ResetEntry();
     }
@@ -281,8 +282,8 @@ internal static partial class Program
         Equal("hot,worlds,entities,gpu,ui,audio,scenes,input,storage,resources", string.Join(",", ManagerContracts.Cleanup));
         Complete(entry.ShutdownAsync());
         True(!UI.UIManager.TryGetInstance(out _));
-        True(!Game.Framework.Data.DataManager.IsCreated);
-        True(!Game.Resource.ResourceManager.Instance.Initialized);
+        True(!Game.Framework.Data.DataManager.Initialized);
+        True(!Game.Resource.ResourceManager.Initialized);
         ResetEntry();
     }
 
@@ -291,13 +292,13 @@ internal static partial class Program
         ResetEntry();
         ManagerContracts.UIFailure = new InvalidOperationException("UI init");
         var entry = CreateEntry();
-        Equal(StartupState.Failed, entry.State);
+        True(StartupFailed(entry));
         True(Game.Framework.Audio.AudioManager.TryGetInstance(out _));
-        True(Game.Framework.Storage.LocalStorageManager.IsCreated);
+        True(!string.IsNullOrEmpty(Game.Framework.Storage.LocalStorage.RootDirectory));
         True(!ManagerContracts.Cleanup.Contains("audio") && !ManagerContracts.Cleanup.Contains("storage"));
         Complete(entry.ShutdownAsync());
         True(ManagerContracts.Cleanup.Contains("audio") && ManagerContracts.Cleanup.Contains("storage"));
-        True(!Game.Framework.Data.DataManager.IsCreated);
+        True(!Game.Framework.Data.DataManager.Initialized);
         True(!Game.Framework.Scenes.SceneManager.IsCreated);
         ResetEntry();
     }
@@ -325,8 +326,8 @@ internal static partial class Program
         True(stopping.IsCompleted);
         True(!ManagerContracts.UIRelease.IsCompleted);
         var next = CreateEntry();
-        Equal(StartupState.Ready, next.State);
-        var activeUI = UI.UIManager.Instance;
+        True(StartupReady(next));
+        True(UI.UIManager.TryGetInstance(out var activeUI));
         var oldRelease = ManagerContracts.UIRelease;
         release.SetResult();
         Complete(oldRelease);
@@ -338,13 +339,13 @@ internal static partial class Program
     private static void EntryBorrowsManagers()
     {
         ResetEntry();
-        var ui = UI.UIManager.Instance;
-        var data = Game.Framework.Data.DataManager.Instance;
-        var input = Game.Framework.Input.InputManager.Instance;
+        UI.UIManager.Initialize(new UI.TestUIAssetLoader());
+        Game.Framework.Data.DataManager.Initialize();
+        Game.Framework.Input.InputManager.Instance.Initialize();
         var entry = CreateEntry();
         Complete(entry.ShutdownAsync());
         True(!UI.UIManager.TryGetInstance(out _));
-        True(!Game.Framework.Data.DataManager.IsCreated);
+        True(!Game.Framework.Data.DataManager.Initialized);
         True(!Game.Framework.Input.InputManager.IsCreated);
         True(ManagerContracts.Cleanup.Contains("input") && ManagerContracts.Cleanup.Contains("ui"));
         ResetEntry();
@@ -356,33 +357,30 @@ internal static partial class Program
         var asset = new UnityEngine.InputSystem.InputActionAsset();
         UnityEngine.Resources.Assets["InputActions"] = asset;
         var entry = CreateEntry();
-        Equal(StartupState.Ready, entry.State);
-        var input = Game.Framework.Input.InputManager.Instance;
+        True(StartupReady(entry));
+        True(Game.Framework.Input.InputManager.TryGetInstance(out var input));
         True(ReferenceEquals(asset, input.Source));
         Equal("Gameplay", input.InitialMap);
-        var data = Game.Framework.Data.DataManager.Instance;
-        Equal("示例配置", data.Get<cfg.Tables>().TbExample.Get(1).Name);
+        Equal("示例配置", Game.Framework.Data.DataManager.Get<cfg.Tables>().TbExample.Get(1).Name);
         True(ManagerContracts.DataAcquisitions.Contains("Data/Luban/tbtdstage") && ManagerContracts.DataAcquisitions.Contains("Data/Luban/tbtdcard"));
         Equal(15, ManagerContracts.DataAcquisitions.Count);
-        Equal(15, ManagerContracts.LeasesReleased);
+        Equal(15, ManagerContracts.AssetsReleased);
         Complete(entry.ShutdownAsync());
         True(ManagerContracts.Cleanup.Contains("input"));
         ResetEntry();
     }
 
-    private static void UILeaseOwnership()
+    private static void UIResourceOwnership()
     {
         ResetEntry();
-        var resources = Game.Resource.ResourceManager.Instance;
-        Complete(resources.InitializeAsync());
-        var loader = new YooAssetUIAssetLoader(resources);
-        var loading = loader.LoadPrefabAsync("window");
+        Complete(Game.Resource.ResourceManager.InitializeAsync(ResourceMode.Offline));
+        var loader = new YooAssetUIAssetLoader();
+        var loading = loader.LoadAsync("window");
         Complete(loading);
         var prefab = loading.GetAwaiter().GetResult();
-        Equal(1, ManagerContracts.ProtectedAcquisitions);
-        Equal(0, ManagerContracts.LeasesReleased);
-        loader.ReleasePrefab(prefab);
-        Equal(1, ManagerContracts.LeasesReleased);
+        Equal(0, ManagerContracts.AssetsReleased);
+        loader.Release(prefab);
+        Equal(1, ManagerContracts.AssetsReleased);
         ResetEntry();
     }
 
@@ -418,7 +416,7 @@ internal static partial class Program
         ResetEntry();
     }
 
-    private sealed class ReentrantHotGame : Game.Framework.HotUpdate.IGameModule
+    private sealed class ReentrantHotGame : Game.Framework.HotUpdate.IGame
     {
         private readonly Game.HotUpdate.HotGame inner = new Game.HotUpdate.HotGame();
         internal Action OnShutdown;
@@ -454,16 +452,15 @@ internal static partial class Program
         }
     }
 
-    private sealed class BareHotGame : Game.Framework.HotUpdate.IGameModule
+    private sealed class BareHotGame : Game.Framework.HotUpdate.IGame
     {
-        internal GameStartupOptions ObservedOptions;
+        internal object ObservedStartupContext;
 
         public Task InitializeAsync(Game.Framework.HotUpdate.IGameHost host, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             var contextHost = (Game.Framework.HotUpdate.IGameContextHost)host;
-            ObservedOptions = contextHost.StartupContext as GameStartupOptions;
-            True(ObservedOptions != null);
+            ObservedStartupContext = contextHost.StartupContext;
             True(!ManagerContracts.Calls.Contains("ui") && !ManagerContracts.Calls.Contains("input"));
             host.ReportReady("bare");
             return Task.CompletedTask;
@@ -477,10 +474,12 @@ internal static partial class Program
     private static void HotOwnsManagers()
     {
         ResetEntry();
-        ManagerContracts.HotGameFactory = () => new BareHotGame();
+        var hotGame = new BareHotGame();
+        ManagerContracts.HotGameFactory = () => hotGame;
         var entry = CreateEntry();
         Complete(WaitForEntryReadyAsync(entry));
-        Equal(StartupState.Ready, entry.State);
+        True(StartupReady(entry));
+        True(hotGame.ObservedStartupContext == null);
         True(!ManagerContracts.Calls.Contains("ui") && !ManagerContracts.Calls.Contains("input"));
         Complete(entry.ShutdownAsync());
         ResetEntry();
@@ -489,9 +488,11 @@ internal static partial class Program
     private static void HotAssemblyBoundary()
     {
         Equal("Game.HotUpdate", typeof(Game.HotUpdate.HotGame).Assembly.GetName().Name);
+        Equal("Game.HotUpdate", typeof(Game.HotUpdate.Game).Assembly.GetName().Name);
         Equal("GameStarter.Runtime", typeof(GameEntry).Assembly.GetName().Name);
         True(!typeof(GameEntry).Assembly.GetReferencedAssemblies().Any(a => a.Name == "Game.HotUpdate"));
-        True(typeof(Game.Framework.HotUpdate.IGameModule).IsAssignableFrom(typeof(Game.HotUpdate.HotGame)));
+        True(typeof(Game.Framework.HotUpdate.IGame).IsAssignableFrom(typeof(Game.HotUpdate.HotGame)));
+        True(typeof(Game.Framework.HotUpdate.IGame).IsAssignableFrom(typeof(Game.HotUpdate.Game)));
     }
 
     private static void HotEntryReady()
@@ -499,15 +500,15 @@ internal static partial class Program
         ResetEntry();
         var host = new HotHost();
         var module = new Game.HotUpdate.HotGame();
-        Complete(Game.Resource.ResourceManager.Instance.InitializeAsync());
+        Complete(Game.Resource.ResourceManager.InitializeAsync(ResourceMode.Offline));
         Complete(module.InitializeAsync(host, CancellationToken.None));
         True(!GameEntry.TryGetInstance(out _));
         Equal(1, host.ReadyCount);
         Equal("1.0.0", host.Version);
-        True(host.Logs.Contains("HOT_UPDATE_READY 1.0.0"));
+        True(host.Logs.Contains("GAME_READY 1.0.0"));
         module.Shutdown();
         module.Shutdown();
-        Equal(1, host.Logs.Count(s => s == "HOT_UPDATE_STOPPED"));
+        Equal(1, host.Logs.Count(s => s == "GAME_STOPPED"));
         ResetEntry();
     }
 
@@ -517,7 +518,7 @@ internal static partial class Program
         var pending = new TaskCompletionSource<bool>();
         ManagerContracts.ResourceInitialization = pending.Task;
         var entry = CreateEntry();
-        Equal(StartupState.Starting, entry.State);
+        True(!entry.StartupTask.IsCompleted);
         Equal("start", string.Join(",", ManagerContracts.HotCalls));
         True(!ManagerContracts.Calls.Contains("ui"));
         pending.SetResult(true);
@@ -533,7 +534,7 @@ internal static partial class Program
         stop.Cancel();
         var host = new HotHost();
         var module = new Game.HotUpdate.HotGame();
-        Throws<OperationCanceledException>(() => Complete(module.InitializeAsync(host, stop.Token)));
+        Complete(module.InitializeAsync(host, stop.Token));
         Equal(0, host.ReadyCount);
         module.Shutdown();
         ResetEntry();
@@ -555,7 +556,7 @@ internal static partial class Program
         var host = new HotHost();
         var module = new Game.HotUpdate.HotGame();
         module.Shutdown();
-        Throws<OperationCanceledException>(() => Complete(module.InitializeAsync(host, CancellationToken.None)));
+        Complete(module.InitializeAsync(host, CancellationToken.None));
         Equal(0, host.ReadyCount);
         ResetEntry();
     }
@@ -570,24 +571,24 @@ internal static partial class Program
             return pending.Task;
         };
         var entry = CreateEntry();
-        Equal(StartupState.Starting, entry.State);
+        True(!entry.StartupTask.IsCompleted);
         Task ready = WaitForEntryReadyAsync(entry);
         True(!ready.IsCompleted);
         _ = GameEntry.Instance;
         Equal("start", string.Join(",", ManagerContracts.HotCalls));
         pending.SetResult(true);
         Complete(ready);
-        Equal(StartupState.Ready, entry.State);
+        True(StartupReady(entry));
         ResetEntry();
     }
 
     private static void EntryHotDisabled()
     {
         ResetEntry();
-        var entry = CreateEntry(hotUpdate: false);
-        Equal(StartupState.Ready, entry.State);
+        var entry = CreateEntry(enableHotGame: false);
+        True(StartupReady(entry));
         Equal("start", string.Join(",", ManagerContracts.HotCalls));
-        True(Game.Framework.HotUpdate.HotUpdateManager.IsCreated);
+        Equal("hot-configure,resources-initialize,content-prepare,hot-start,hot-game", string.Join(",", ManagerContracts.StartupSteps));
         ResetEntry();
     }
 
@@ -601,12 +602,11 @@ internal static partial class Program
             return Task.Delay(Timeout.Infinite, token);
         };
         var entry = CreateEntry();
-        Equal(StartupState.Starting, entry.State);
+        True(!entry.StartupTask.IsCompleted);
         Complete(entry.ShutdownAsync());
         True(hotToken.IsCancellationRequested);
         Equal("start,stop", string.Join(",", ManagerContracts.HotCalls));
         Equal("hot", ManagerContracts.Cleanup.First());
-        True(!Game.Framework.HotUpdate.HotUpdateManager.IsCreated);
         ResetEntry();
     }
 
@@ -615,7 +615,7 @@ internal static partial class Program
         ResetEntry();
         ManagerContracts.HotInitialization = _ => Task.FromException(new InvalidOperationException("hot failed"));
         var entry = CreateEntry();
-        Equal(StartupState.Failed, entry.State);
+        True(StartupFailed(entry));
         Throws<InvalidOperationException>(() => Complete(WaitForEntryReadyAsync(entry)));
         True(!UI.UIManager.TryGetInstance(out _));
         Complete(entry.ShutdownAsync());
@@ -629,7 +629,7 @@ internal static partial class Program
         var entry = CreateEntry();
         for (int run = 0; run < 2; run++)
         {
-            Equal(StartupState.Ready, entry.State);
+            True(StartupReady(entry));
             ManagerContracts.Cleanup.Clear();
             UObject.Invoke(entry, "OnApplicationQuit");
             UObject.Destroy(entry.gameObject);
@@ -653,79 +653,62 @@ internal static partial class Program
         ResetEntry();
         var hotGame = new BareHotGame();
         ManagerContracts.HotGameFactory = () => hotGame;
-        var input = new UnityEngine.InputSystem.InputActionAsset();
-        var options = new GameStartupOptions(input, "UI");
-        using var workflow = new GameHotUpdate(ResourceMode.Online, false);
-        var resources = Game.Resource.ResourceManager.Instance;
-        Complete(resources.InitializePackageAsync(workflow.CreateResourceParameters()));
-        True(resources.PackageInitialized && !resources.Initialized);
+        Game.HotUpdateManager.Initialize("https://resources.test");
+        True(Game.HotUpdateManager.IsInitialized);
         Equal(0, ManagerContracts.Calls.Count);
         Equal(0, ManagerContracts.HotCalls.Count);
-        var settings = workflow.CreateSettings(true);
-        HotUpdateManager.Instance.Initialize(settings, options);
-        Equal(0, ManagerContracts.Calls.Count);
-        Equal(0, ManagerContracts.HotCalls.Count);
-        True(hotGame.ObservedOptions == null);
-        Equal("resources-initialize,hot-configure", string.Join(",", ManagerContracts.StartupSteps));
-        Complete(workflow.RunAsync(CancellationToken.None));
+        True(!Game.Resource.ResourceManager.PackageInitialized);
+        Equal(0, ManagerContracts.StartupSteps.Count);
+        var resources = Game.HotUpdateManager.HotUpdateAsync(CancellationToken.None);
+        Complete(resources);
+        Equal(HotUpdateResult.Ready, resources.Result);
+        var startup = Game.HotUpdateManager.StartHotGameAsync(CancellationToken.None);
+        Complete(startup);
+        Equal(HotUpdateResult.Ready, startup.Result);
+        Equal(1f, Game.HotUpdateManager.ReadStartup().Fraction);
         True(!GameEntry.TryGetInstance(out _));
-        True(ReferenceEquals(options, hotGame.ObservedOptions));
-        True(ReferenceEquals(input, hotGame.ObservedOptions.InputActions));
-        Equal("UI", hotGame.ObservedOptions.InitialInputMap);
-        Equal("resources-initialize,hot-configure,hot-start,content-prepare,hot-game", string.Join(",", ManagerContracts.StartupSteps));
-        workflow.Dispose();
-        workflow.Dispose();
-        True(HotUpdateManager.IsCreated && resources.Initialized);
+        True(hotGame.ObservedStartupContext == null);
+        True(Game.Resource.ResourceManager.Initialized);
         Equal(0, ManagerContracts.Cleanup.Count);
-        HotUpdateManager.Release();
-        Game.Resource.ResourceManager.Release();
+        Complete(Game.HotUpdateManager.ShutdownAsync());
+        Complete(Game.HotUpdateManager.ShutdownAsync());
+        True(!Game.Resource.ResourceManager.Initialized);
         Equal(1, ManagerContracts.Cleanup.Count(name => name == "hot"));
         Equal(1, ManagerContracts.Cleanup.Count(name => name == "resources"));
         ResetEntry();
     }
 
-    private static void WarmupFailure()
+    private static void PackagedResourceFailure()
     {
         ResetEntry();
         ManagerContracts.ResourcePackageInitialization = Task.FromResult(false);
         int errors = Debug.Exceptions.Count;
         var entry = CreateEntry();
-        Equal(StartupState.Failed, entry.State);
+        True(StartupFailed(entry));
         Throws<InvalidOperationException>(() => Complete(WaitForEntryReadyAsync(entry)));
-        Equal(errors + 1, Debug.Exceptions.Count);
-        Equal("resources-initialize", string.Join(",", ManagerContracts.StartupSteps));
+        Equal(errors, Debug.Exceptions.Count);
+        True(HotUpdateManager.StartupMessage.Contains("游戏资源不可用"));
+        Equal("hot-configure,resources-initialize", string.Join(",", ManagerContracts.StartupSteps));
         Equal(0, ManagerContracts.Calls.Count);
         Equal(0, ManagerContracts.HotCalls.Count);
-        True(!HotUpdateManager.IsCreated);
         True(!UI.UIManager.TryGetInstance(out _));
         ResetEntry();
     }
 
-    private static void WarmupOrdering()
+    private static void ResourcePreparationOrdering()
     {
         ResetEntry();
         var pending = new TaskCompletionSource<bool>();
         ManagerContracts.ResourcePackageInitialization = pending.Task;
         var entry = CreateEntry();
-        Equal(StartupState.Starting, entry.State);
-        Equal("resources-initialize", string.Join(",", ManagerContracts.StartupSteps));
-        True(!HotUpdateManager.IsCreated);
-        True(ManagerContracts.LastUpdateSettings == null);
+        True(!entry.StartupTask.IsCompleted);
+        Equal("hot-configure,resources-initialize", string.Join(",", ManagerContracts.StartupSteps));
+        Equal(0, ManagerContracts.HotCalls.Count);
         Equal(0, ManagerContracts.Calls.Count);
         pending.SetResult(true);
         Complete(WaitForEntryReadyAsync(entry));
-        Equal(StartupState.Ready, entry.State);
-        Equal("resources-initialize,hot-configure,hot-start,content-prepare,hot-game", string.Join(",", ManagerContracts.StartupSteps));
-        ResetEntry();
-    }
-
-    private static void UnconfiguredHotWorkflow()
-    {
-        ResetEntry();
-        using var workflow = new GameHotUpdate(ResourceMode.Online, false);
-        Throws<InvalidOperationException>(() => Complete(workflow.RunAsync(CancellationToken.None)));
-        True(!HotUpdateManager.IsCreated);
-        Equal(0, ManagerContracts.HotCalls.Count);
+        True(StartupReady(entry));
+        Equal("hot-configure,resources-initialize,content-prepare,hot-start,hot-game", string.Join(",", ManagerContracts.StartupSteps));
         ResetEntry();
     }
 
@@ -735,44 +718,60 @@ internal static partial class Program
         var pending = new TaskCompletionSource<bool>();
         ManagerContracts.ResourcePackageInitialization = pending.Task;
         var first = CreateEntry();
-        Equal(StartupState.Starting, first.State);
+        True(!first.StartupTask.IsCompleted);
         var ready = WaitForEntryReadyAsync(first);
-        True(!HotUpdateManager.IsCreated);
+        Equal(0, ManagerContracts.HotCalls.Count);
         Complete(first.ShutdownAsync());
         pending.SetResult(true);
         Throws<OperationCanceledException>(() => Complete(ready));
         FlushModelCallbacks();
-        True(!HotUpdateManager.IsCreated);
+        Equal(0, ManagerContracts.HotCalls.Count);
         True(!UI.UIManager.TryGetInstance(out _));
         ManagerContracts.ResourcePackageInitialization = Task.FromResult(true);
         var next = CreateEntry();
         Complete(WaitForEntryReadyAsync(next));
-        Equal(StartupState.Ready, next.State);
+        True(StartupReady(next));
         Complete(next.ShutdownAsync());
+        ResetEntry();
+    }
+
+    private static void UnconfiguredResourceCdn()
+    {
+        foreach (string cdnUrl in new[] { null, "invalid-cdn-url" })
+        {
+            ResetEntry();
+            Game.HotUpdateManager.Initialize(cdnUrl);
+            Complete(Game.Resource.ResourceManager.InitializeAsync(ResourceMode.Online));
+            var startup = Game.HotUpdateManager.HotUpdateAsync();
+            Complete(startup);
+            Equal(HotUpdateResult.ResourcesUnavailable, startup.Result);
+            Complete(Game.HotUpdateManager.ShutdownAsync());
+        }
+
         ResetEntry();
     }
 
     private static void IndependentStartupProgress()
     {
         ResetEntry();
-        var first = CreateEntry();
+        var first = CreateEntry(enableHotGame: false, resourceCdnUrl: "https://resources.test");
         Complete(WaitForEntryReadyAsync(first));
-        var progress = Game.Resource.ResourceManager.Instance.LastOptions.Progress;
-        string readyMessage = first.StartupMessage;
-        int totalCount = first.DownloadProgress.TotalCount;
+        var progress = Game.Resource.ResourceManager.LastRemoteDownloadSetting.Progress;
+        string readyMessage = HotUpdateManager.StartupMessage;
+        int totalCount = HotUpdateManager.DownloadProgress.TotalCount;
         progress.Report(new Game.Resource.ResourceDownloadProgress(7, 3, 100, 30));
         FlushModelCallbacks();
-        Equal(StartupState.Ready, first.State);
-        Equal(readyMessage, first.StartupMessage);
-        Equal(totalCount, first.DownloadProgress.TotalCount);
+        True(StartupReady(first));
+        Equal(readyMessage, HotUpdateManager.StartupMessage);
+        Equal(totalCount, HotUpdateManager.DownloadProgress.TotalCount);
         Complete(first.ShutdownAsync());
         progress.Report(new Game.Resource.ResourceDownloadProgress(9, 4, 200, 70));
-        var next = CreateEntry();
+        var next = CreateEntry(enableHotGame: false, resourceCdnUrl: "https://resources.test");
         Complete(WaitForEntryReadyAsync(next));
         FlushModelCallbacks();
-        Equal(StartupState.Ready, next.State);
-        Equal("准备完成", next.StartupMessage);
-        Equal(totalCount, next.DownloadProgress.TotalCount);
+        True(StartupReady(next));
+        Equal("准备完成", HotUpdateManager.StartupMessage);
+        Equal(totalCount, HotUpdateManager.DownloadProgress.TotalCount);
         Complete(next.ShutdownAsync());
         ResetEntry();
     }
@@ -784,94 +783,6 @@ internal static partial class Program
         context.Until(() => flushed);
     }
 
-    private static void IndependentOfflinePolicy()
-    {
-        ResetEntry();
-        InstallModelUpdateKey();
-        using var workflow = new GameHotUpdate(ResourceMode.Offline, false);
-        var entry = CreateEntry(resourceMode: ResourceMode.Offline);
-        Complete(WaitForEntryReadyAsync(entry));
-        Equal(StartupState.Ready, entry.State);
-        True(!ManagerContracts.LastUpdateSettings.enableRemote);
-        True(ManagerContracts.LastUpdateSettings.usePackagedReleaseOnly);
-        True(Game.Resource.ResourceManager.Instance.LastOptions.Parameters is YooAsset.OfflinePlayModeParameters);
-        var content = new ReleaseContent { packageName = GameDataPaths.PackageName, version = "online-2" };
-        var online = new ReleaseContentContext("windows-x64", content, false);
-        Throws<InvalidOperationException>(() => Complete(workflow.ConfigureResourceModeAsync(online, CancellationToken.None)));
-        True(Game.Resource.ResourceManager.Instance.LastOptions.Parameters is YooAsset.OfflinePlayModeParameters);
-        Complete(entry.ShutdownAsync());
-        ResetEntry();
-    }
-
-    private static void IndependentOnlinePolicy()
-    {
-        ResetEntry();
-        InstallModelUpdateKey();
-        var content = new ReleaseContent { packageName = GameDataPaths.PackageName, version = "online-2" };
-        var online = new ReleaseContentContext("windows-x64", content, false);
-        // Model release selection switches its prepared candidate before constructing the hot game.
-        ManagerContracts.HotInitialization = token => ManagerContracts.LastUpdateSettings.prepareContentAsync(online, token);
-        var entry = CreateEntry(resourceMode: ResourceMode.Online);
-        Complete(WaitForEntryReadyAsync(entry));
-        Equal(StartupState.Ready, entry.State);
-        True(ManagerContracts.LastUpdateSettings.enableRemote);
-        True(!ManagerContracts.LastUpdateSettings.usePackagedReleaseOnly);
-        var options = Game.Resource.ResourceManager.Instance.LastOptions;
-        True(options.Parameters is YooAsset.HostPlayModeParameters);
-        Equal("online-2", options.PackageVersion);
-        True(options.DownloadAll);
-        Complete(entry.ShutdownAsync());
-        ResetEntry();
-    }
-
-    private static void CancelledResourceReconfiguration()
-    {
-        ResetEntry();
-        var pending = new TaskCompletionSource<bool>();
-        ManagerContracts.ResourceInitialization = pending.Task;
-        var resources = Game.Resource.ResourceManager.Instance;
-        var contentLoading = resources.InitializeAsync();
-        var oldPackage = new YooAsset.ResourcePackage { InitializeStatus = YooAsset.EOperationStatus.Succeed };
-        var newPackage = new YooAsset.ResourcePackage { InitializeStatus = YooAsset.EOperationStatus.Succeed };
-        YooAsset.YooAssets.Package = oldPackage;
-        try
-        {
-            using var workflow = new GameHotUpdate(ResourceMode.Online, false);
-            using var stop = new CancellationTokenSource();
-            var content = new ReleaseContentContext("windows-x64", new ReleaseContent
-            {
-                packageName = GameDataPaths.PackageName,
-                version = "baseline-resources"
-            }, true);
-            var configuring = workflow.ConfigureResourceModeAsync(content, stop.Token);
-            True(!configuring.IsCompleted);
-            stop.Cancel();
-            YooAsset.YooAssets.Package = newPackage;
-            pending.SetResult(true);
-            Complete(contentLoading);
-            Throws<OperationCanceledException>(() => Complete(configuring));
-            Equal(0, oldPackage.Destroyed);
-            Equal(0, newPackage.Destroyed);
-            True(ReferenceEquals(newPackage, YooAsset.YooAssets.Package));
-        }
-        finally
-        {
-            pending.TrySetResult(true);
-            YooAsset.YooAssets.Package = null;
-            ResetEntry();
-        }
-    }
-
-    private static void InstallModelUpdateKey()
-    {
-        using var rsa = RSA.Create(3072);
-        var publicKey = rsa.ExportParameters(false);
-        var asset = ScriptableObject.CreateInstance<GameUpdateKey>();
-        asset.keyId = "startup-mode-probe";
-        asset.modulus = Convert.ToBase64String(publicKey.Modulus);
-        asset.exponent = Convert.ToBase64String(publicKey.Exponent);
-        UnityEngine.Resources.Assets["GameUpdateKey"] = asset;
-    }
 
     private static ModuleSpec Spec(string id, params string[] dependencies) => new ModuleSpec
     {

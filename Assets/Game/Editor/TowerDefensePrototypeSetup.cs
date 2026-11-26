@@ -5,11 +5,13 @@ using UnityEngine;
 
 namespace Game.Editor
 {
+    /// <summary>提供塔防原型场景创建和贴图导入设置的 Editor 工具。</summary>
     public static class TowerDefensePrototypeSetup
     {
         private const string ArtRoot = "Assets/GameAssets/TowerDefense/Art/";
         public const string ScenePath = "Assets/Scenes/TowerDefensePrototype.unity";
 
+        /// <summary>准备塔防字体和资源，创建带 GameEntry 的场景并保存到原型场景路径。</summary>
         [MenuItem("Tools/Novorizon/Tower Defense/Create Prototype Scene")]
         public static void CreateScene()
         {
@@ -18,16 +20,14 @@ namespace Game.Editor
             TowerDefenseResourcesSetup.EnsureConfigured();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = new GameObject("GameEntry");
-            var entry = root.AddComponent<GameEntry>();
-            var serialized = new SerializedObject(entry);
-            serialized.FindProperty("inputActions").objectReferenceValue = AssetDatabase.LoadMainAssetAtPath("Assets/Resources/InputActions.inputactions");
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            root.AddComponent<GameEntry>();
             Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
             Selection.activeGameObject = root;
             Debug.Log("TOWER_DEFENSE_SCENE_READY " + ScenePath);
         }
 
+        /// <summary>配置原型地图、面板精灵和图标图集的导入参数。</summary>
         [MenuItem("Tools/Novorizon/Tower Defense/Configure Prototype Art")]
         public static void ConfigureArt()
         {
@@ -46,6 +46,7 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>按单精灵设置导入指定图片，为面板配置九宫格边距，并校验导入结果。</summary>
         private static void ConfigureSprite(string path)
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;

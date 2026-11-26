@@ -331,3 +331,29 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
+    - GroupName: LoginUI
+      GroupDesc: 
+      AssetTags: ui
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/GameAssets/Common/UI/LoginPC/LoginPage.prefab
+        CollectorGUID: ccbd8bf62efcbea408de1a4a7502b4ce
+        CollectorType: 0
+        AddressRuleName: ClientAddressRule
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags: 
+        UserData: 
+    - GroupName: RabbitShowcase
+      GroupDesc: 
+      AssetTags: rabbit
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/GameAssets/Common/Rabbit/Mage/Prefab_Rabbit_Mage.prefab
+        CollectorGUID: 5f42d8ba2338fc6428114d8054c253ee
+        CollectorType: 0
+        AddressRuleName: ClientAddressRule
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags: 
+        UserData: 

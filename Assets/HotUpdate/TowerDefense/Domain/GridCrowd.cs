@@ -13,6 +13,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
     public sealed class GridCrowd
     {
         private const int BacktrackDelay = 3;
+        private const int DetourWaitTicks = 8;
         private const int LongSearchesPerStep = 4;
         private GridNavigationMap map;
         private readonly GridPathfinding algorithm;
@@ -198,10 +199,17 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 return false;
             }
 
-            var follower = occupied[unit.ReservedOrigin];
-            if (follower != null && follower != unit && !CancelMovement(follower))
+            if (!CancelFollower(unit.ReservedOrigin, unit))
             {
                 return false;
+            }
+
+            foreach (int peer in map.RoadPeers(unit.ReservedOrigin))
+            {
+                if (!CancelFollower(peer, unit))
+                {
+                    return false;
+                }
             }
 
             Release(unit.Cell, unit, unit.ReservedOrigin);
@@ -211,6 +219,12 @@ namespace Game.HotUpdate.TowerDefense.Domain
             unit.Detour.Clear();
             Wake();
             return true;
+        }
+
+        private bool CancelFollower(int cell, Unit unit)
+        {
+            var follower = occupied[cell];
+            return follower == null || follower == unit || CancelMovement(follower);
         }
 
         public bool TryRemove(int id)
@@ -264,6 +278,44 @@ namespace Game.HotUpdate.TowerDefense.Domain
 
         internal bool AtGoal(int id) => units.TryGetValue(id, out var unit) && unit.Plan.GetDistance(unit.Cell) == 0;
 
+        internal bool IsAvoiding(int id) => units.TryGetValue(id, out var unit) && unit.Avoiding;
+
+        internal bool TryGetPreferredStep(int id, (int X, int Y) from, out (int X, int Y) next)
+        {
+            next = default;
+            if (!units.TryGetValue(id, out var unit))
+            {
+                return false;
+            }
+
+            int index = unit.Plan.Map.WalkableIndex(from);
+            if (index < 0 || unit.Plan.GetDistance(index) is 0 or long.MaxValue)
+            {
+                return false;
+            }
+
+            next = map.GetCell(unit.Plan.Preferred(index));
+            return true;
+        }
+
+        internal bool TryContinueMovement(int id)
+        {
+            if (!units.TryGetValue(id, out var unit) || unit.ReservedOrigin >= 0 || unit.Avoiding ||
+                unit.Plan.GetDistance(unit.Cell) is 0 or long.MaxValue)
+            {
+                return false;
+            }
+
+            int next = unit.Plan.Preferred(unit.Cell);
+            if (next == unit.PreviousCell || !CanStep(next, unit))
+            {
+                return false;
+            }
+
+            Move(unit, next, reserveOrigin: true);
+            return true;
+        }
+
         public int Step() => Step(reserveOrigin: false);
 
         internal int StepWithReservations() => Step(reserveOrigin: true);
@@ -282,6 +334,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
             longSearches.Clear();
             longSearchIndex = 0;
             int moved = 0;
+            bool waitingForTraffic = false;
             foreach (var unit in moveOrder)
             {
                 if (unit.ReservedOrigin >= 0 || unit.Plan.GetDistance(unit.Cell) == 0)
@@ -290,7 +343,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 }
 
                 bool canBacktrack = unit.WaitTicks >= BacktrackDelay;
-                int next = ChooseStep(unit, canBacktrack);
+                int next = ChooseStep(unit, canBacktrack, reserveOrigin);
                 if (next >= 0)
                 {
                     Move(unit, next, reserveOrigin);
@@ -299,7 +352,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 else
                 {
                     unit.WaitTicks = Math.Min(int.MaxValue - 1, unit.WaitTicks + 1);
-                    if (!canBacktrack && unit.PreviousCell >= 0 && IsFree(unit.PreviousCell, unit))
+                    waitingForTraffic |= unit.WaitingForTraffic;
+                    if (!unit.WaitingForTraffic && !canBacktrack && unit.PreviousCell >= 0 && IsFree(unit.PreviousCell, unit))
                     {
                         waitingToBacktrack.Add(unit);
                     }
@@ -310,7 +364,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
             {
                 foreach (var unit in waitingToBacktrack)
                 {
-                    int next = ChooseStep(unit, true);
+                    int next = ChooseStep(unit, canBacktrack: true, reserveOrigin);
                     if (next >= 0)
                     {
                         Move(unit, next, reserveOrigin);
@@ -319,7 +373,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 }
             }
 
-            needsStep = moved > 0;
+            needsStep = moved > 0 || waitingForTraffic;
             if (needsStep)
             {
                 return moved;
@@ -350,6 +404,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 var unit = longSearches[longSearchIndex++];
                 if (FindDetour(unit, -1, map.Count))
                 {
+                    unit.Avoiding = true;
                     Move(unit, unit.Detour.Pop(), reserveOrigin);
                     Wake();
                     return 1;
@@ -408,11 +463,17 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 for (int x = 0; x < unit.Footprint; x++)
                 {
                     int cell = anchor + y * map.Width + x;
-                    var owner = occupied[cell];
-                    bool held = owner != null && owner != unit && !CanFollowOrigin(cell, unit, owner);
-                    if (cell == reservedGoal || held || map.HasOccupiedRoadPeer(cell, occupied, unit))
+                    if (IsHeld(cell, cell, unit))
                     {
                         return false;
+                    }
+
+                    foreach (int peer in map.RoadPeers(cell))
+                    {
+                        if (peer != cell && IsHeld(cell, peer, unit))
+                        {
+                            return false;
+                        }
                     }
                 }
             }
@@ -420,7 +481,13 @@ namespace Game.HotUpdate.TowerDefense.Domain
             return true;
         }
 
-        private bool CanFollowOrigin(int cell, Unit follower, Unit leader)
+        private bool IsHeld(int next, int cell, Unit unit)
+        {
+            var owner = occupied[cell];
+            return cell == reservedGoal || (owner != null && owner != unit && !CanFollowOrigin(next, cell, unit, owner));
+        }
+
+        private bool CanFollowOrigin(int next, int cell, Unit follower, Unit leader)
         {
             if (follower.Footprint != 1 || leader.Footprint != 1 || leader.ReservedOrigin != cell || leader.OriginReleased)
             {
@@ -428,19 +495,16 @@ namespace Game.HotUpdate.TowerDefense.Domain
             }
 
             var from = map.GetCell(follower.Cell);
-            var middle = map.GetCell(cell);
-            var to = map.GetCell(leader.Cell);
-            int dx = middle.X - from.X;
-            int dy = middle.Y - from.Y;
-            if (Math.Abs(dx) + Math.Abs(dy) != 1 || to.X - middle.X != dx || to.Y - middle.Y != dy)
+            var to = map.GetCell(next);
+            if (Math.Abs(to.X - from.X) + Math.Abs(to.Y - from.Y) != 1)
             {
                 return false;
             }
 
             var a = map.GetMovementPoint(from, 1);
-            var b = map.GetMovementPoint(middle, 1);
-            var c = map.GetMovementPoint(to, 1);
-            return GridMotion.ForwardGap(a, b, c) > GridMotion.ForwardGap(a, b, b) && !a.Equals(b);
+            var b = map.GetMovementPoint(to, 1);
+            var c = map.GetMovementPoint(map.GetCell(leader.Cell), 1);
+            return !a.Equals(b) && GridMotion.ForwardGap(a, b, c) > GridMotion.ForwardGap(a, b, b);
         }
 
         private bool CanStep(int next, Unit unit)
@@ -550,9 +614,10 @@ namespace Game.HotUpdate.TowerDefense.Domain
             }
         }
 
-        private int ChooseStep(Unit unit, bool canBacktrack)
+        private int ChooseStep(Unit unit, bool canBacktrack, bool waitForTraffic)
         {
             unit.NeedsLongSearch = false;
+            unit.WaitingForTraffic = false;
             if (unit.Plan.GetDistance(unit.Cell) == long.MaxValue)
             {
                 return -1;
@@ -562,7 +627,14 @@ namespace Game.HotUpdate.TowerDefense.Domain
             {
                 if (CanStep(unit.Detour.Peek(), unit))
                 {
+                    unit.Avoiding = true;
                     return unit.Detour.Pop();
+                }
+
+                if (waitForTraffic && unit.WaitTicks < DetourWaitTicks)
+                {
+                    unit.WaitingForTraffic = true;
+                    return -1;
                 }
 
                 unit.Detour.Clear();
@@ -572,15 +644,25 @@ namespace Game.HotUpdate.TowerDefense.Domain
             int next = unit.Plan.Preferred(unit.Cell);
             if (next != avoid && CanStep(next, unit))
             {
+                unit.Avoiding = false;
                 return next;
+            }
+
+            if (waitForTraffic && unit.WaitTicks < DetourWaitTicks)
+            {
+                unit.WaitingForTraffic = true;
+                return -1;
             }
 
             if (FindDetour(unit, avoid, detourLimit))
             {
+                unit.Avoiding = true;
                 return unit.Detour.Pop();
             }
 
-            return YieldExit(unit, next, avoid);
+            int side = YieldExit(unit, next, avoid);
+            unit.Avoiding = side >= 0;
+            return side;
         }
 
         private int YieldExit(Unit unit, int next, int avoid)
@@ -760,6 +842,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
             internal int WaitTicks;
             internal bool OriginReleased;
             internal bool NeedsLongSearch;
+            internal bool WaitingForTraffic;
+            internal bool Avoiding;
             internal int YieldedExit = -1;
             internal int[] YieldedPassage;
 

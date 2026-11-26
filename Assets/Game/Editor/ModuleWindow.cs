@@ -6,15 +6,18 @@ using UnityEngine;
 
 namespace Game.Editor
 {
+    /// <summary>显示可选模块、已安装版本和安装进度。</summary>
     public sealed class ModuleWindow : EditorWindow
     {
         private ModuleCatalog catalog;
         private readonly HashSet<string> selected = new HashSet<string>();
         private Vector2 scroll;
 
+        /// <summary>打开 Unity Editor 的可选模块窗口。</summary>
         [MenuItem("Tools/Novorizon/Optional Modules")]
         public static void Open() => GetWindow<ModuleWindow>("Novorizon Modules");
 
+        /// <summary>窗口启用时读取模块目录，读取失败时记录原因。</summary>
         private void OnEnable()
         {
             try
@@ -27,6 +30,7 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>绘制模块列表，提交选中的安装请求，并在安装过程中刷新进度。</summary>
         private void OnGUI()
         {
             EditorGUILayout.LabelField("GameStarter 可选模块", EditorStyles.boldLabel);

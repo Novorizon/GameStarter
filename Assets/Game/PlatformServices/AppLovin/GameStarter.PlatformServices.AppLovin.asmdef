@@ -1,0 +1,19 @@
+{
+  "name": "GameStarter.PlatformServices.AppLovin",
+  "rootNamespace": "Game.PlatformServices.AppLovin",
+  "references": [
+    "Game.Framework.Ads.AppLovin"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "GAMESTARTER_ADS_APPLOVIN",
+    "NOVORIZON_MAX"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.novorizon.applovin",
+      "expression": "0.1.0-preview.1",
+      "define": "GAMESTARTER_ADS_APPLOVIN"
+    }
+  ]
+}

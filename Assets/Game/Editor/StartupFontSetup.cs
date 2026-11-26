@@ -7,8 +7,10 @@ using UnityEngine.TextCore.LowLevel;
 
 namespace Game.Editor
 {
+    /// <summary>生成随主包附带的启动界面 TMP 字体。</summary>
     public static class StartupFontSetup
     {
+        /// <summary>重新生成启动界面的字体资产、材质和预热图集，供 YooAsset 初始化前使用。</summary>
         [MenuItem("Tools/Novorizon/GameStarter/Prepare Startup Font")]
         public static void Generate()
         {

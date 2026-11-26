@@ -4,8 +4,10 @@ using YooAsset.Editor;
 
 namespace Game.Editor
 {
+    /// <summary>复用各资源模块的 YooAsset 分组与采集器配置逻辑。</summary>
     internal static class ResourceCollectorSetup
     {
+        /// <summary>创建或更新指定路径的采集器，返回调用方是否需要保存配置。</summary>
         internal static bool SetGroup(AssetBundleCollectorPackage package, string name, string tag, string path, string packRule, string addressRule)
         {
             var group = package.Groups.SingleOrDefault(value => value.GroupName == name);

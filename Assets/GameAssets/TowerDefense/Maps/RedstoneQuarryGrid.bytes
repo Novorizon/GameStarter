@@ -1,0 +1,36 @@
+NAVGRID 1
+size 44 30
+cell 500
+origin -11000 -7500
+target 8250 750 1000
+rows north-to-south
+############################################
+#gggggggggggggggggggggggggggggggggggggggggg#
+#gggS................gggg******gggggggggggg#
+#ggggggggggggggggggg.gggg******gggggggggggg#
+#gggg^^^^^^^^ggggggg.ggggggggggggggg******g#
+#ggg^^^^^^^^^^^^gggg.ggggggggggggggg******g#
+#gggg^^^^^^^^^^^gggg.............ggg*******#
+#ggg^^^^^^^^^^^^gggggggggggggggg.gggggg****#
+#ggg^^^^^^^^^^^^^^^^^^^^^^^ggggg.gggggg****#
+#gggg^^^^^^^^^^^^^^^^^^^^^^ggggg.gggggggggg#
+#gggg^^^^^^^^^^^^^^^^^^^^^^ggggg....ggggggg#
+#gggg^^g^^^^^^^^^^^^^^^^^^^^^^ggggg.ggggggg#
+#gSg***gg^^^^^^^^^^^^^^^^^^^^^^^^gg.gBBBggg#
+#g.g***ggg^^^^^^^^^^^^^^^^^^^^^^^gg..BBBggg#
+#g.g***ggg^^^^^^^^^^^^^^^^^^^^^^^gg.gBBBggg#
+#g.g***gg^^^^^^^^^^^^^^^^^^^^^^^^^g.ggggggg#
+#g.g***ggg^^^^^^^^^^^^^^^^^^^^ggggg.ggggggg#
+#g.g***gg^^^^^^^^^^^^^^^^^^^^g......ggggggg#
+#g.gggggggg^^^^^^^^^^^^^gggggg.gggggggggggg#
+#g.gggggggggg^^^^^^^^^gggggggg.gggggggggggg#
+#g.ggggggggggg^^^^^^^^gg.......gggggggggggg#
+#g.ggggggg^^^^^^^^^ggggg.ggggggg~~~~~~ggggg#
+#g......gg^^^^^^^g*ggggg.gggggg~~~~~~~ggggg#
+#gggggg.g^^^^^^^^g****gg.gggggg~~~~~~~ggggg#
+#gggggg.gg^^^^^^^g****gg.gggggg~~~~~~~ggggg#
+#gggggg.gg^ggggggggggggg.ggggggg~~~~~~ggggg#
+#gggggg..................ggggggg~~~~~~ggggg#
+#gggggggggggggggggggggggggggggggggggggggggg#
+#gggggggggggggggggggggggggggggggggggggggggg#
+############################################

@@ -262,6 +262,24 @@ namespace Game.HotUpdate.Client
             }
         }
 
+        internal void PopulateHover(VertexHelper mesh, Rect rect, Color32 tint)
+        {
+            var surface = Surfaces[(int)style];
+            float size = Mathf.Min(rect.width, rect.height);
+            float screenPixel = 1 / Mathf.Max(.15f, canvas != null ? canvas.scaleFactor : 1);
+            float line = Mathf.Min(Mathf.Max(screenPixel, surface.Rim), size * .11f);
+            float inset = surface.DoubleTrim && size > 11 * line ? 3 * line : line;
+            float cut = Mathf.Min(surface.Cut, size * .26f);
+            var interior = Inset(rect, inset);
+            float innerCut = Mathf.Max(0, cut - .59f * inset);
+            mesh.AddVert(interior.center, tint, Vector2.zero);
+            for (int index = 0; index < 8; index++)
+            {
+                mesh.AddVert(Corner(interior, innerCut, index), tint, Vector2.zero);
+                mesh.AddTriangle(0, index + 1, (index + 1) % 8 + 1);
+            }
+        }
+
         private void AddRim(VertexHelper mesh, Rect rect, float cut, float width, Color dark, Color light)
         {
             var inner = Inset(rect, width);

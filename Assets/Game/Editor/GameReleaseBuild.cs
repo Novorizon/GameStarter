@@ -1,147 +1,41 @@
 using System;
 using System.IO;
-using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
-using Game.Framework.HotUpdate;
 using Game.Framework.HotUpdate.Editor;
 using UnityEditor;
 using UnityEngine;
 
 namespace Game.Editor
 {
-    /// <summary>工程发行接线：公钥进主包，私钥留在工程外；DLL 和资源由同一签名清单绑定。</summary>
+    /// <summary>把本工程的 HotGame 构建和 YooAsset 构建接到统一的固定流程。</summary>
     [InitializeOnLoad]
     public static class GameReleaseBuild
     {
-        private const string KeyAsset = "Assets/Resources/GameUpdateKey.asset";
         private const string VersionFile = "Library/Novorizon/GameStarter/resource-version.txt";
         private const string DirectoryFile = "Library/Novorizon/GameStarter/resource-directory.txt";
-        private const string StartupProbeAsset = "Assets/Game/Runtime/GameEntry.NativeValidation.cs";
-        private const string SchemaProbeAsset = "Assets/HotUpdate/HotGame.NativeValidation.cs";
-        private static bool buildingNativeValidation;
+
+        /// <summary>读取最近一次 YooAsset 构建记录的版本。首次构建前为空。</summary>
         public static string LastResourceVersion => File.Exists(VersionFile) ? File.ReadAllText(VersionFile) : null;
 
+        /// <summary>注册本工程唯一的 HotGame 配置和 YooAsset 内置资源构建入口。</summary>
         static GameReleaseBuild()
         {
             GameBuild.SettingsFactory = CreateBuildSettings;
-            GameBuild.BuildContent = GameCodeResources.Build;
+            GameBuild.BuildBuiltinResources = () => GameDataSetup.BuildResources(true);
         }
 
-        public static UpdateSettings CreateBuildSettings()
+        /// <summary>返回本工程确定的代码目录、入口类型和 YooAsset 暂存目录。</summary>
+        public static HotGameBuildSettings CreateBuildSettings()
         {
-            VerifyProbeIsolation();
-            var settings = GameReleaseConfiguration.CreateSettings(AssetDatabase.LoadAssetAtPath<GameUpdateKey>(KeyAsset));
-            if (!string.IsNullOrWhiteSpace(LastResourceVersion))
+            return new HotGameBuildSettings
             {
-                settings.content = new ReleaseContent
-                {
-                    packageName = GameDataPaths.PackageName,
-                    version = LastResourceVersion,
-                    codeInResources = true
-                };
-            }
-
-            return settings;
+                hotUpdateRoot = "Assets/HotUpdate",
+                entryAssembly = "Game.HotUpdate",
+                entryType = "Game.HotUpdate.HotGame",
+                resourceOutput = GameCodeResources.Output
+            };
         }
 
-        public static void VerifyProbeIsolation()
-        {
-            if (!buildingNativeValidation && (File.Exists(StartupProbeAsset) || File.Exists(SchemaProbeAsset)))
-            {
-                throw new InvalidOperationException("Native validation probe sources are staged. Remove the staged files before a regular build or export.");
-            }
-        }
-
-        public static void RunNativeValidationBuild(Action build)
-        {
-            if (!File.Exists(StartupProbeAsset) || !File.Exists(SchemaProbeAsset))
-            {
-                throw new InvalidOperationException("Stage native probes with the Player or SchemaPatch phase of Tools~/native-validate.ps1.");
-            }
-
-            bool previous = buildingNativeValidation;
-            buildingNativeValidation = true;
-            try
-            {
-                build();
-            }
-            finally
-            {
-                buildingNativeValidation = previous;
-            }
-        }
-
-        public static string PrivateKeyPath
-        {
-            get
-            {
-                string configured = Environment.GetEnvironmentVariable("NOVORIZON_SIGNING_KEY_PATH");
-                string path = string.IsNullOrWhiteSpace(configured)
-                    ? Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "Novorizon",
-                        "Signing",
-                        GameReleaseConfiguration.AppId,
-                        "development.private.xml")
-                    : configured;
-                path = Path.GetFullPath(path);
-                string root = Path.GetFullPath(".").TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException("Keep the signing private key outside the Unity project.");
-                }
-
-                return path;
-            }
-        }
-
-        public static void EnsureSigningKey()
-        {
-            var key = AssetDatabase.LoadAssetAtPath<GameUpdateKey>(KeyAsset);
-            string path = PrivateKeyPath;
-            using var rsa = RSA.Create();
-            if (File.Exists(path))
-            {
-                rsa.FromXmlString(File.ReadAllText(path));
-            }
-            else
-            {
-                if (key != null)
-                {
-                    throw new InvalidOperationException(
-                        "The public key already exists. Import its private key and set NOVORIZON_SIGNING_KEY_PATH; do not replace a shipped key.");
-                }
-
-                rsa.KeySize = 3072;
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                byte[] bytes = new UTF8Encoding(false).GetBytes(rsa.ToXmlString(true));
-                file.Write(bytes, 0, bytes.Length);
-                file.Flush(true);
-            }
-
-            var publicKey = rsa.ExportParameters(false);
-            string modulus = Convert.ToBase64String(publicKey.Modulus);
-            if (key != null && key.modulus != modulus)
-            {
-                throw new InvalidOperationException("The signing private key does not match this project's public key.");
-            }
-
-            if (key == null)
-            {
-                key = ScriptableObject.CreateInstance<GameUpdateKey>();
-                key.keyId = "development";
-                key.modulus = modulus;
-                key.exponent = Convert.ToBase64String(publicKey.Exponent);
-                Directory.CreateDirectory(Path.GetDirectoryName(KeyAsset));
-                AssetDatabase.CreateAsset(key, KeyAsset);
-                AssetDatabase.SaveAssets();
-            }
-
-            GameBuild.SettingsFactory = CreateBuildSettings;
-        }
-
+        /// <summary>记录本次 YooAsset 构建版本和输出目录，供 CDN 导出使用。</summary>
         public static void RecordResources(string version, string outputDirectory)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(VersionFile));
@@ -149,105 +43,60 @@ namespace Game.Editor
             File.WriteAllText(DirectoryFile, Path.GetFullPath(outputDirectory));
         }
 
-        [MenuItem("Tools/Novorizon/GameStarter/4. Export Signed Update")]
-        public static void ExportSignedUpdate()
+        /// <summary>编译 HotGame、构建完整 YooAsset 更新包，并导出到默认目录。</summary>
+        [MenuItem("Tools/Novorizon/GameStarter/4. Export Update")]
+        public static void ExportUpdate()
         {
-            ExportSignedUpdateTo("Artifacts/Publish");
+            string output = Path.Combine(
+                "Artifacts/Publish/assets",
+                HotUpdateReleaseConfiguration.AppId,
+                PlatformName(),
+                GameDataPaths.PackageName);
+            ExportUpdateTo(output);
         }
 
-        public static void ExportSignedUpdateTo(string outputRoot)
+        /// <summary>把包含普通资源和 HotGame DLL 的同一个 YooAsset 包复制到 CDN 目录。</summary>
+        public static void ExportUpdateTo(string outputRoot)
         {
-            VerifyProbeIsolation();
-            EnsureSigningKey();
-            string unsigned = GameBuild.ExportUpdateToDirectory();
-            string output = PublishUnsigned(unsigned, File.ReadAllText(DirectoryFile), outputRoot);
-            Debug.Log("SIGNED_UPDATE_EXPORTED " + output);
+            GameBuild.StageHotGame();
+            GameDataSetup.BuildResources(false);
+            if (!File.Exists(DirectoryFile))
+            {
+                throw new InvalidOperationException("YooAsset did not record an update output directory.");
+            }
+
+            string source = File.ReadAllText(DirectoryFile);
+            string output = Path.GetFullPath(outputRoot);
+            CopyDirectory(source, output);
+            Debug.Log("HOT_UPDATE_EXPORTED " + output);
         }
 
-        public static string PublishUnsigned(string unsigned, string resourcesDirectory, string outputRoot = "Artifacts/Publish")
+        /// <summary>复制 YooAsset 构建产物并保持其相对目录，目标文件允许被新版本覆盖。</summary>
+        private static void CopyDirectory(string source, string destination)
         {
-            resourcesDirectory = Path.GetFullPath(resourcesDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            byte[] payload = File.ReadAllBytes(Path.Combine(unsigned, "manifest.json"));
-            var manifest = JsonUtility.FromJson<ReleaseManifest>(Encoding.UTF8.GetString(payload));
-            ReleasePolicy.Validate(manifest);
-            if (manifest.content == null || !manifest.content.codeInResources
-                || manifest.content.packageName != GameDataPaths.PackageName || manifest.content.version != LastResourceVersion)
+            foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
-                throw new InvalidDataException("The unsigned DLL release must bind the resource version just built.");
+                string relative = file.Substring(source.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string target = Path.Combine(destination, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target, true);
             }
-
-            // 固定版本清单必须来自本次资源构建；不能仅凭 Library 中的版本记录配对。
-            string resourceManifest = YooAsset.YooAssetSettingsData.GetManifestBinaryFileName(manifest.content.packageName, manifest.content.version);
-            if (!File.Exists(Path.Combine(resourcesDirectory, resourceManifest)))
-            {
-                throw new InvalidDataException("The resource output is missing its bound package manifest: " + resourceManifest);
-            }
-
-            var key = AssetDatabase.LoadAssetAtPath<GameUpdateKey>(KeyAsset);
-            using var rsa = RSA.Create();
-            rsa.FromXmlString(File.ReadAllText(PrivateKeyPath));
-            var envelope = new SignedEnvelope
-            {
-                keyId = key.keyId,
-                payload = Convert.ToBase64String(payload),
-                signature = Convert.ToBase64String(rsa.SignData(payload, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
-            };
-            ReleasePolicy.VerifyEnvelope(envelope, GameReleaseConfiguration.CreateSettings(key).trustedKeys);
-            string root = Path.GetFullPath(outputRoot);
-            string relative = manifest.appId + "/" + manifest.platform + "/" + manifest.channel + "/" + manifest.baselineId;
-            foreach (var dll in manifest.assemblies)
-            {
-                string source = Path.Combine(unsigned, dll.fileName);
-                ReleasePolicy.VerifyFile(source, dll);
-            }
-
-            string assets = Path.Combine(root, "assets", manifest.appId, manifest.platform, manifest.content.packageName);
-            foreach (string file in Directory.GetFiles(resourcesDirectory, "*", SearchOption.AllDirectories).Where(IsRuntimeResource))
-            {
-                CopyImmutable(file, Path.Combine(assets, file.Substring(resourcesDirectory.Length + 1)));
-            }
-
-            string latest = Path.Combine(root, "manifests", relative, "release.json");
-            Directory.CreateDirectory(Path.GetDirectoryName(latest));
-            string temporary = latest + ".tmp";
-            File.WriteAllText(temporary, JsonUtility.ToJson(envelope, true), new UTF8Encoding(false));
-            if (File.Exists(latest))
-            {
-                File.Replace(temporary, latest, null);
-            }
-            else
-            {
-                File.Move(temporary, latest);
-            }
-
-            return root;
         }
 
-        private static bool IsRuntimeResource(string path)
+        /// <summary>把 Unity 构建目标转换成 CDN 使用的稳定目录名。</summary>
+        private static string PlatformName()
         {
-            string name = Path.GetFileName(path);
-            // Built-in 管线的 Unity 调试清单和 latest version 文件会复用固定文件名，
-            // 客户端按签名中的精确版本读取 YooAsset 清单，不需要发布这些构建产物。
-            return !name.EndsWith(".meta", StringComparison.Ordinal)
-                && !name.EndsWith(".version", StringComparison.Ordinal)
-                && name != "OutputCache"
-                && name != "OutputCache.manifest";
-        }
-
-        private static void CopyImmutable(string source, string destination)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            if (File.Exists(destination))
+            switch (EditorUserBuildSettings.activeBuildTarget)
             {
-                if (ReleasePolicy.Sha256File(source) != ReleasePolicy.Sha256File(destination))
-                {
-                    throw new IOException("Published content is immutable: " + destination);
-                }
-
-                return;
+                case BuildTarget.StandaloneWindows64:
+                    return "windows-x64";
+                case BuildTarget.Android:
+                    return "android-arm64";
+                case BuildTarget.iOS:
+                    return "ios-arm64";
+                default:
+                    throw new InvalidOperationException("Choose Windows x64, Android or iOS before exporting an update.");
             }
-
-            File.Copy(source, destination);
         }
     }
 }

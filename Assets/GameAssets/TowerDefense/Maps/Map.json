@@ -1,11 +1,15 @@
 {
   "objectiveType": "DefendBase",
+  "navigationGrid": "ForestOutpostGrid",
   "assault": {
     "reinforcementGapTicks": 100,
     "firstDraftPoints": 6,
     "repeatDraftPoints": 12
   },
   "targetName": "哨门",
+  "minSpawnIntervalTicks": 24,
+  "minSpawnDistance": 1500,
+  "enemyMoveSpeedPercent": 80,
   "baseAttackIntervalTicks": 30,
   "baseAttackWindupTicks": 5,
   "baseUpgrades": [

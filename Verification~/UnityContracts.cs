@@ -122,6 +122,21 @@ namespace UnityEngine
         }
     }
 
+    public sealed class PlayerPrefsException : Exception
+    {
+    }
+
+    public static class PlayerPrefs
+    {
+        private static readonly Dictionary<string, string> values = new Dictionary<string, string>();
+
+        public static string GetString(string key, string defaultValue) => values.TryGetValue(key, out var value) ? value : defaultValue;
+        public static void SetString(string key, string value) => values[key] = value;
+        public static void Save()
+        {
+        }
+    }
+
     public static class Resources
     {
         public static ResourceRequest LoadAsync<T>(string path) where T : Object
@@ -182,6 +197,9 @@ namespace UnityEngine
         {
             Exceptions.Add(value);
         }
+
+        public static void LogWarning(object value) => Log(value);
+        public static void LogError(object value) => Log(value);
     }
 
     public static class Time

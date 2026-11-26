@@ -210,18 +210,27 @@ internal static class Program
         Equal(1, session.Enemies.Count);
 
         var boundary = map.TargetBoundary.ToHashSet();
+        bool turnedInPlace = false;
         for (int tick = 0; tick < 480 && session.Enemies.Count(enemy => enemy.AttackingBase) < 4; tick++)
         {
+            var before = session.Enemies.ToDictionary(enemy => enemy.Id);
             session.Step();
             Equal(session.Enemies.Count, session.Enemies.Select(enemy => enemy.Position).Distinct().Count());
             foreach (var enemy in session.Enemies)
             {
                 True(map.TryGetCell(enemy.Position, out var cell) && map.IsWalkable(cell));
                 True(!enemy.AttackingBase || boundary.Contains(cell));
+                if (before.TryGetValue(enemy.Id, out var previous) && previous.FacingDegrees is int oldHeading && enemy.FacingDegrees is int heading)
+                {
+                    int turn = Math.Abs((heading - oldHeading + 540) % 360 - 180);
+                    True(turn <= 18);
+                    turnedInPlace |= turn > 0 && previous.Position.Equals(enemy.Position);
+                }
             }
         }
 
         Equal(4, session.Enemies.Count(enemy => enemy.AttackingBase));
+        True(turnedInPlace);
         True(session.BaseHp < config.BaseHealth);
     }
 

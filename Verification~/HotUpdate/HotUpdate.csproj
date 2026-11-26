@@ -27,7 +27,7 @@
     <ProjectReference Include="../Managers/Audio/Audio.csproj" />
     <ProjectReference Include="../Managers/Data/Data.csproj" />
     <ProjectReference Include="../Managers/Input/Input.csproj" />
-    <ProjectReference Include="../Startup/Startup.csproj" />
+    <ProjectReference Include="../Runtime/Runtime.csproj" />
     <ProjectReference Include="../Managers/InputSystem/InputSystem.csproj" />
     <ProjectReference Include="../Core/Core.csproj" />
     <ProjectReference Include="../FrameworkUnity/FrameworkUnity.csproj" />

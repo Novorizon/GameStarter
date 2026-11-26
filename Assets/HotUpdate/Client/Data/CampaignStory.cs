@@ -71,7 +71,12 @@ namespace Game.HotUpdate.Client
                 return null;
             }
 
-            string id = journey.StoryStep switch
+            return SceneAt(journey, journey.StoryStep);
+        }
+
+        internal CampaignScene SceneAt(JourneyProgress journey, CampaignStep step)
+        {
+            string id = step switch
             {
                 CampaignStep.RidgeReturn when journey.RelayHeld => "RidgeReturnHeld",
                 CampaignStep.RidgeReturn when journey.GuardingRelay => "RidgeReturnLost",

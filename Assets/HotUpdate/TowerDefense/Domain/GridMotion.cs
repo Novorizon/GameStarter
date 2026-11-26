@@ -4,6 +4,21 @@ namespace Game.HotUpdate.TowerDefense.Domain
 {
     internal static class GridMotion
     {
+        internal const int TurnDegreesPerSecond = 360;
+
+        internal static int Heading(Position2 from, Position2 to)
+        {
+            int degrees = (int)Math.Round(Math.Atan2((long)to.X - from.X, (long)to.Y - from.Y) * (180 / Math.PI));
+            return degrees == 180 ? -180 : degrees;
+        }
+
+        internal static int TurnTowards(int current, int target)
+        {
+            const int step = TurnDegreesPerSecond * FightSession.TickMilliseconds / 1000;
+            int difference = (target - current + 540) % 360 - 180;
+            return (current + Math.Clamp(difference, -step, step) + 540) % 360 - 180;
+        }
+
         internal static int SegmentLength(Position2 from, Position2 to)
         {
             long dx = (long)to.X - from.X;
@@ -42,8 +57,25 @@ namespace Game.HotUpdate.TowerDefense.Domain
 
         internal static int FollowingSpeed(int gap, int clearance, int leaderSpeed)
         {
-            int available = Math.Max(0, gap - clearance);
-            return Math.Min(available, leaderSpeed + available / 6);
+            int desired = leaderSpeed + (gap - clearance) / 8;
+            int available = gap - clearance * 7 / 10;
+            return Math.Max(0, Math.Min(available, desired));
+        }
+
+        internal static int DistanceOnSegment(Position2 from, Position2 to, Position2 position, int length)
+        {
+            long dx = (long)to.X - from.X;
+            long dy = (long)to.Y - from.Y;
+            long x = (long)position.X - from.X;
+            long y = (long)position.Y - from.Y;
+            long dot = dx * x + dy * y;
+            long squared = dx * dx + dy * dy;
+            if (length == 0 || dot < 0 || dot > squared || Math.Abs(dx * y - dy * x) > 2L * length)
+            {
+                return -1;
+            }
+
+            return (int)(dot * length / squared);
         }
     }
 }

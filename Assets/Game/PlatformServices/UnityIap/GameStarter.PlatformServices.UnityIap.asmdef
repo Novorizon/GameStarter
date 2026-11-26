@@ -1,0 +1,25 @@
+{
+  "name": "GameStarter.PlatformServices.UnityIap",
+  "rootNamespace": "Game.PlatformServices.UnityIap",
+  "references": [
+    "Game.Framework.Payments",
+    "Game.Framework.Payments.UnityIap"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "GAMESTARTER_UNITY_IAP",
+    "GAMESTARTER_UNITY_IAP_PACKAGE"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.purchasing",
+      "expression": "[5.5.0,5.6.0)",
+      "define": "GAMESTARTER_UNITY_IAP"
+    },
+    {
+      "name": "com.novorizon.unityiap",
+      "expression": "0.1.0-preview.1",
+      "define": "GAMESTARTER_UNITY_IAP_PACKAGE"
+    }
+  ]
+}

@@ -2,13 +2,20 @@
   "name": "GameStarter.Runtime",
   "rootNamespace": "Game",
   "references": [
-    "Game.Startup",
     "Game.Framework.Core",
     "Game.Framework.Unity",
     "Game.Framework.HotUpdate",
     "Game.Framework.Resources.YooAsset",
+    "Game.Framework.Audio",
+    "Game.Framework.Data",
+    "Game.Framework.UI",
+    "ECS",
+    "GpuAnimator",
+    "Game.Framework.Input",
     "Unity.InputSystem",
-    "YooAsset"
+    "YooAsset",
+    "Unity.TextMeshPro",
+    "Unity.ugui"
   ],
   "autoReferenced": true,
   "allowUnsafeCode": false

@@ -435,7 +435,13 @@ namespace Game.HotUpdate.TowerDefense.Presentation
                 }
 
                 var direction = state.AttackingBase ? objectivePosition - position : position - view.Root.transform.localPosition;
-                if (direction.sqrMagnitude > .0001f)
+                if (!state.AttackingBase && state.FacingDegrees is int facing)
+                {
+                    var rotation = Quaternion.Euler(0, facing, 0);
+                    view.Root.transform.localRotation = elapsed <= 0
+                        ? rotation : Quaternion.RotateTowards(view.Root.transform.localRotation, rotation, GridMotion.TurnDegreesPerSecond * elapsed);
+                }
+                else if (direction.sqrMagnitude > .0001f)
                 {
                     var rotation = Quaternion.LookRotation(direction);
                     int windupTicks = configuration.Objective.BaseAttackWindupTicks;

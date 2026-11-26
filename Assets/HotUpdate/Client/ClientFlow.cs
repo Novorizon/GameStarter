@@ -47,9 +47,15 @@ namespace Game.HotUpdate.Client
                     || (Journey.ClearedStages > 0 && Art.Campaign.IsSideBattle(stageId)));
         }
 
-        public async Task StartAsync(cfg.Tables configuration, CancellationToken token)
+        public async Task<bool> StartAsync(cfg.Tables configuration, CancellationToken token)
         {
-            tables = configuration ?? throw new ArgumentNullException(nameof(configuration));
+            if (configuration == null)
+            {
+                Debug.LogError("Client configuration is unavailable.");
+                return false;
+            }
+
+            tables = configuration;
             lifetime = new CancellationTokenSource();
             using var opening = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
             var openingToken = opening.Token;
@@ -58,7 +64,12 @@ namespace Game.HotUpdate.Client
                 Journey = new JourneyProgress(tables, new LocalJourneyStore());
                 mapSettings = await TowerDefenseMapObjectives.LoadAsync(Stages, openingToken);
                 Art = await ClientArt.LoadAsync(tables.TbClientTheme.Get(1), openingToken);
-                openingToken.ThrowIfCancellationRequested();
+                if (openingToken.IsCancellationRequested || mapSettings == null || Art == null)
+                {
+                    Dispose();
+                    return false;
+                }
+
                 root = new GameObject("GameClient");
                 root.AddComponent<PrototypeAssetLifetime>().Own(new List<IDisposable> { Art });
                 artTransferred = true;
@@ -74,16 +85,18 @@ namespace Game.HotUpdate.Client
                 RefreshServer();
                 RetryArrival();
                 Debug.Log("PLAYER_PAGE_READY");
+                return true;
             }
-            catch
+            catch (OperationCanceledException) when (openingToken.IsCancellationRequested)
             {
-                if (!artTransferred)
-                {
-                    Art?.Dispose();
-                }
-
                 Dispose();
-                throw;
+                return false;
+            }
+            catch (Exception error)
+            {
+                Dispose();
+                Debug.LogException(error);
+                return false;
             }
         }
 
@@ -166,27 +179,33 @@ namespace Game.HotUpdate.Client
             }
 
             hub.Refresh();
-            var leases = new List<IDisposable>();
+            var assets = new List<UnityEngine.Object>();
             try
             {
                 var token = lifetime.Token;
-                var resources = ResourceManager.Instance;
-                var map = await resources.AcquireAsync<Sprite>(plan.Stage.MapAsset, token, true);
-                leases.Add(map);
+                var map = await ResourceManager.LoadAssetAsync<Sprite>(plan.Stage.MapAsset, token);
+                if (map == null)
+                {
+                    return false;
+                }
+
+                assets.Add(map);
                 var battleFont = Art.CampFont ?? Art.Font;
 
                 Texture2D hudAtlas = null;
-                if (resources.IsValid(TowerDefensePrototypeView.HudAssetAddress))
+                if (ResourceManager.IsValid(TowerDefensePrototypeView.HudAssetAddress))
                 {
-                    var hud = await resources.AcquireAsync<Texture2D>(TowerDefensePrototypeView.HudAssetAddress, token, true);
-                    leases.Add(hud);
-                    hudAtlas = hud.Asset;
+                    hudAtlas = await ResourceManager.LoadAssetAsync<Texture2D>(TowerDefensePrototypeView.HudAssetAddress, token);
+                    if (hudAtlas != null)
+                    {
+                        assets.Add(hudAtlas);
+                    }
                 }
 
                 token.ThrowIfCancellationRequested();
-                battle = TowerDefensePrototypeView.Create(plan.Configuration, battleFont, map.Asset, plan.Seed, leases, Art, hudAtlas);
+                battle = TowerDefensePrototypeView.Create(plan.Configuration, battleFont, map, plan.Seed, assets, Art, hudAtlas);
                 battle.transform.SetParent(root.transform, false);
-                battle.SetArt(map.Asset, Art.Atlas, battleFont);
+                battle.SetArt(map, Art.Atlas, battleFont);
                 if (plan.Stage.Id == 1 && Journey.HighestWave == 0)
                 {
                     battle.EnableFirstBattleGuide();
@@ -224,9 +243,9 @@ namespace Game.HotUpdate.Client
             }
             finally
             {
-                foreach (var lease in leases)
+                foreach (var asset in assets)
                 {
-                    lease.Dispose();
+                    ResourceManager.Release(asset);
                 }
 
                 entering = false;

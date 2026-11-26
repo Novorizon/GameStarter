@@ -36,6 +36,10 @@ namespace Game.HotUpdate.TowerDefense.Domain
             internal int MoveProgress;
             internal int MoveLength;
             internal int CurrentSpeed;
+            internal Position2 PositionAtTickStart;
+            internal int? Heading;
+            internal int TargetHeading;
+            internal bool Avoiding;
             internal bool CrossingCell;
             internal long NextBaseAttackTick;
         }
@@ -46,6 +50,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
         private readonly Dictionary<int, RouteDefinition> routes;
         private readonly GridCrowd gridCrowd;
         private GridNavigationMap navigation;
+        private readonly Dictionary<(int X, int Y), long> nextSpawnAt = new Dictionary<(int X, int Y), long>();
+        private readonly List<int> spawnOrder = new List<int>();
         private HashSet<(int X, int Y)> blockedCells = new HashSet<(int X, int Y)>();
         private HashSet<(int X, int Y)> requestedBlockedCells;
         private readonly List<Tower> towers = new List<Tower>();
@@ -460,17 +466,35 @@ namespace Game.HotUpdate.TowerDefense.Domain
             int batchIndex = WaveIndex - 1;
             var groups = Configuration.Waves[batchIndex].Groups;
             batchSpawned = true;
+            spawnOrder.Clear();
             for (int i = 0; i < groups.Length; i++)
             {
-                var group = groups[i];
-                int age = waveTick - group.StartTick;
-                int due = age < 0 ? 0 : Math.Min(group.Count, 1 + age / group.IntervalTicks);
-                if (emitted[i] < due && TrySpawnEnemy(group, batchIndex))
+                if (emitted[i] < groups[i].Count && ScheduledSpawnTick(groups[i], emitted[i]) <= waveTick)
+                {
+                    spawnOrder.Add(i);
+                }
+            }
+
+            if (Configuration.MinSpawnIntervalTicks > 0 && spawnOrder.Count > 1)
+            {
+                spawnOrder.Sort((first, second) =>
+                {
+                    int order = ScheduledSpawnTick(groups[first], emitted[first]).CompareTo(ScheduledSpawnTick(groups[second], emitted[second]));
+                    return order != 0 ? order : first.CompareTo(second);
+                });
+            }
+
+            foreach (int i in spawnOrder)
+            {
+                if (TrySpawnEnemy(groups[i], batchIndex))
                 {
                     emitted[i]++;
                 }
+            }
 
-                batchSpawned &= emitted[i] == group.Count;
+            for (int i = 0; i < groups.Length; i++)
+            {
+                batchSpawned &= emitted[i] == groups[i].Count;
             }
 
             waveTick++;
@@ -479,6 +503,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
                 nextBatchAt = Tick + assault.ReinforcementGapTicks;
             }
         }
+
+        private static int ScheduledSpawnTick(SpawnGroup group, int emitted) => group.StartTick + emitted * group.IntervalTicks;
 
         private bool TrySpawnEnemy(SpawnGroup group, int batchIndex)
         {
@@ -489,12 +515,18 @@ namespace Game.HotUpdate.TowerDefense.Domain
             if (gridCrowd != null)
             {
                 navigation.TryGetCell(position, out cell);
+                position = navigation.GetMovementPoint(cell, definition.FootprintCells);
+                if (!EntranceIsReady(cell, position))
+                {
+                    return false;
+                }
+
                 if (!gridCrowd.TryAdd(nextEnemyId, cell, definition.FootprintCells))
                 {
                     return false;
                 }
 
-                position = navigation.GetMovementPoint(cell, definition.FootprintCells);
+                nextSpawnAt[cell] = Tick + Configuration.MinSpawnIntervalTicks;
             }
 
             enemies.Add(new Enemy
@@ -510,6 +542,17 @@ namespace Game.HotUpdate.TowerDefense.Domain
             return true;
         }
 
+        private bool EntranceIsReady((int X, int Y) cell, Position2 position)
+        {
+            if (nextSpawnAt.TryGetValue(cell, out long ready) && Tick < ready)
+            {
+                return false;
+            }
+
+            int distance = Configuration.MinSpawnDistance;
+            return distance == 0 || !enemies.Exists(enemy => DistanceSquared(enemy.Position, position) < (long)distance * distance);
+        }
+
         private void AdvanceGridEnemies()
         {
             if (gridCrowd == null)
@@ -520,57 +563,131 @@ namespace Game.HotUpdate.TowerDefense.Domain
             gridCrowd.StepWithReservations();
             foreach (var enemy in enemies)
             {
-                gridCrowd.TryGetPosition(enemy.Id, out var cell);
-                var destination = navigation.GetMovementPoint(cell, enemy.Definition.FootprintCells);
-                if (!enemy.CrossingCell)
+                enemy.PositionAtTickStart = enemy.Position;
+            }
+
+            foreach (var enemy in enemies)
+            {
+                if (!enemy.CrossingCell && !BeginGridMove(enemy))
                 {
-                    if (cell == enemy.Cell && enemy.Position.Equals(destination))
+                    enemy.CurrentSpeed = 0;
+                    continue;
+                }
+
+                if (enemy.Heading is int heading)
+                {
+                    int turned = GridMotion.TurnTowards(heading, enemy.TargetHeading);
+                    enemy.Heading = turned;
+                    if (enemy.Avoiding && enemy.MoveProgress == 0 && heading != enemy.TargetHeading)
                     {
                         enemy.CurrentSpeed = 0;
                         continue;
                     }
-
-                    enemy.MoveFrom = enemy.Position;
-                    enemy.DestinationCell = cell;
-                    enemy.MoveProgress = 0;
-                    enemy.MoveLength = GridMotion.SegmentLength(enemy.MoveFrom, destination);
-                    enemy.CrossingCell = true;
                 }
 
-                int limit = FollowingLimit(enemy, destination);
+                int limit = FollowingLimit(enemy);
+                if (enemy.Avoiding)
+                {
+                    limit = Math.Min(limit, Math.Max(1, enemy.Definition.SpeedPerTick * 3 / 5));
+                }
                 int acceleration = Math.Max(1, enemy.Definition.SpeedPerTick / 4);
                 int speed = Math.Min(limit, enemy.CurrentSpeed + acceleration);
                 enemy.CurrentSpeed = speed;
-                enemy.MoveProgress += Math.Min(speed, enemy.MoveLength - enemy.MoveProgress);
-                enemy.Position = GridMotion.PositionAt(enemy.MoveFrom, destination, enemy.MoveProgress, enemy.MoveLength);
-                if (enemy.MoveProgress == enemy.MoveLength)
+                // Spend the remaining distance on the next forward segment instead of losing it at the cell center.
+                int remaining = speed;
+                for (int segments = 0; segments <= navigation.Count; segments++)
                 {
-                    enemy.Cell = cell;
+                    var destination = navigation.GetMovementPoint(enemy.DestinationCell, enemy.Definition.FootprintCells);
+                    int advance = Math.Min(remaining, enemy.MoveLength - enemy.MoveProgress);
+                    enemy.MoveProgress += advance;
+                    remaining -= advance;
+                    enemy.Position = GridMotion.PositionAt(enemy.MoveFrom, destination, enemy.MoveProgress, enemy.MoveLength);
+                    if (enemy.MoveProgress < enemy.MoveLength)
+                    {
+                        break;
+                    }
+
+                    enemy.Cell = enemy.DestinationCell;
                     enemy.CrossingCell = false;
                     gridCrowd.CompleteMovement(enemy.Id);
+                    if (remaining == 0 || enemy.Avoiding || !gridCrowd.TryContinueMovement(enemy.Id) || !BeginGridMove(enemy))
+                    {
+                        break;
+                    }
                 }
             }
         }
 
-        private int FollowingLimit(Enemy enemy, Position2 destination)
+        private bool BeginGridMove(Enemy enemy)
+        {
+            gridCrowd.TryGetPosition(enemy.Id, out var cell);
+            var destination = navigation.GetMovementPoint(cell, enemy.Definition.FootprintCells);
+            if (cell == enemy.Cell && enemy.Position.Equals(destination))
+            {
+                return false;
+            }
+
+            enemy.MoveFrom = enemy.Position;
+            enemy.DestinationCell = cell;
+            enemy.MoveProgress = 0;
+            enemy.MoveLength = GridMotion.SegmentLength(enemy.MoveFrom, destination);
+            enemy.CrossingCell = true;
+            enemy.Avoiding = gridCrowd.IsAvoiding(enemy.Id);
+            if (enemy.MoveLength > 0)
+            {
+                enemy.TargetHeading = GridMotion.Heading(enemy.MoveFrom, destination);
+                enemy.Heading ??= enemy.TargetHeading;
+            }
+
+            return true;
+        }
+
+        private int FollowingLimit(Enemy enemy)
         {
             int limit = enemy.Definition.SpeedPerTick;
+            int footprint = enemy.Definition.FootprintCells;
+            var destination = navigation.GetMovementPoint(enemy.DestinationCell, footprint);
+            int lookAhead = navigation.CellSize * 4;
+            var from = enemy.MoveFrom;
+            var cell = enemy.DestinationCell;
+            int distance = -enemy.MoveProgress;
+            int length = enemy.MoveLength;
+            for (int segment = 0; segment < 8; segment++)
+            {
+                limit = LimitOnSegment(enemy, from, destination, length, distance, lookAhead, limit, segment == 0);
+                distance += length;
+                if (enemy.Avoiding || distance >= lookAhead || !gridCrowd.TryGetPreferredStep(enemy.Id, cell, out cell))
+                {
+                    break;
+                }
+
+                from = destination;
+                destination = navigation.GetMovementPoint(cell, footprint);
+                length = GridMotion.SegmentLength(from, destination);
+            }
+
+            return limit;
+        }
+
+        private int LimitOnSegment(Enemy enemy, Position2 from, Position2 to, int length, int distance, int lookAhead, int limit, bool currentSegment)
+        {
             foreach (var other in enemies)
             {
-                if (other == enemy)
+                if (other == enemy || (!currentSegment && !other.CrossingCell))
                 {
                     continue;
                 }
 
-                int gap = GridMotion.ForwardGap(enemy.Position, destination, other.Position);
-                int footprint = Math.Max(enemy.Definition.FootprintCells, other.Definition.FootprintCells);
-                bool rolling = other.CurrentSpeed > 0 && other.MoveLength >= navigation.CellSize && enemy.MoveLength >= navigation.CellSize;
-                int spacing = rolling ? navigation.CellSize : GridMotion.FollowingGap(navigation.CellSize);
-                int clearance = spacing + (footprint - 1) * navigation.CellSize;
-                if (gap > 0 && gap <= clearance + navigation.CellSize)
+                int offset = GridMotion.DistanceOnSegment(from, to, other.PositionAtTickStart, length);
+                int gap = distance + offset;
+                if (offset < 0 || gap <= 0 || gap > lookAhead)
                 {
-                    limit = Math.Min(limit, GridMotion.FollowingSpeed(gap, clearance, other.CurrentSpeed));
+                    continue;
                 }
+
+                int footprint = Math.Max(enemy.Definition.FootprintCells, other.Definition.FootprintCells);
+                int clearance = navigation.CellSize * footprint;
+                limit = Math.Min(limit, GridMotion.FollowingSpeed(gap, clearance, other.CurrentSpeed));
             }
 
             return limit;
@@ -860,7 +977,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
                     enemy.Health,
                     enemy.Definition.Health,
                     Configuration.Objective.Type == BattleObjectiveType.DefendBase && AtObjective(enemy),
-                    enemy.NextBaseAttackTick));
+                    enemy.NextBaseAttackTick,
+                    enemy.Heading));
             }
         }
 
@@ -871,6 +989,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
             long maxBaseHp = value.BaseHealth + value.Objective.BaseUpgrades.Sum(upgrade => (long)upgrade.DurabilityIncrease);
             Require(maxBaseHp <= int.MaxValue, "Base durability exceeds the supported range.");
             Require(value.BuildGridStep >= 0, "Build grid step cannot be negative.");
+            Require(value.MinSpawnIntervalTicks >= 0 && value.MinSpawnDistance >= 0, "Invalid entrance spacing.");
             Require(value.Routes != null && value.Routes.Length > 0, "At least one route is required.");
             Require(value.BuildSlots != null && value.Towers != null && value.Enemies != null && value.Cards != null, "Configuration arrays cannot be null.");
             Require(

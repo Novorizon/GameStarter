@@ -14,10 +14,16 @@ namespace Game.Framework.Audio
             ManagerContracts.Cleanup.Add("audio");
         }
 
-        public float MasterVolume { get; set; } = 1;
+        private float masterVolume = 1;
         private readonly float[] groups = { 1, 1, 1, 1 };
-        public float GetGroupVolume(AudioGroup group) => groups[(int)group];
-        public void SetGroupVolume(AudioGroup group, float value) => groups[(int)group] = value;
+        public static float MasterVolume
+        {
+            get => Instance.masterVolume;
+            set => Instance.masterVolume = value;
+        }
+
+        public static float GetGroupVolume(AudioGroup group) => Instance.groups[(int)group];
+        public static void SetGroupVolume(AudioGroup group, float value) => Instance.groups[(int)group] = value;
         private bool initialized;
         protected override void OnStart() => Initialize();
         public override void Initialize()

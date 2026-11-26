@@ -44,6 +44,7 @@ namespace Game.Editor
             StartOperation(false);
         }
 
+        /// <summary>启动或合并 TMP 准备请求，缺少 Essentials 时异步导入官方资源。</summary>
         private static void StartOperation(bool generateFont)
         {
             if (operationRunning)
@@ -83,11 +84,13 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>判断 Unity 的导入事件是否属于 TMP Essential Resources。</summary>
         private static bool IsEssentials(string packageName)
         {
             return string.Equals(Path.GetFileNameWithoutExtension(packageName), "TMP Essential Resources", StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>收到 Essentials 导入完成通知后，安排后续字体处理。</summary>
         private static void OnImportCompleted(string packageName)
         {
             if (!IsEssentials(packageName))
@@ -99,6 +102,7 @@ namespace Game.Editor
             EditorApplication.delayCall += CompleteAfterImport;
         }
 
+        /// <summary>收到 Essentials 导入失败通知时记录错误并结束任务。</summary>
         private static void OnImportFailed(string packageName, string error)
         {
             if (IsEssentials(packageName))
@@ -107,6 +111,7 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>收到 Essentials 导入取消通知时结束任务。</summary>
         private static void OnImportCancelled(string packageName)
         {
             if (IsEssentials(packageName))
@@ -115,6 +120,7 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>等待资源导入和脚本编译结束，再按请求生成字体或报告 Essentials 就绪。</summary>
         private static void CompleteAfterImport()
         {
             if (!operationRunning)
@@ -150,16 +156,19 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>优先从工程读取 TMP 移动版 SDF 着色器，再按名称查找。</summary>
         private static Shader LoadMobileShader()
         {
             return AssetDatabase.LoadAssetAtPath<Shader>(MobileShaderPath) ?? Shader.Find(MobileShaderName);
         }
 
+        /// <summary>检查 TMP 移动版着色器和默认设置是否已导入。</summary>
         private static bool EssentialsReady()
         {
             return LoadMobileShader() != null && AssetDatabase.LoadAssetAtPath<TMP_Settings>(SettingsPath) != null;
         }
 
+        /// <summary>结束超过准备时限的 TMP 导入或字体生成任务。</summary>
         private static void CheckDeadline()
         {
             if (operationRunning && EditorApplication.timeSinceStartup > deadline)
@@ -168,6 +177,7 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>解绑 TMP 准备流程订阅的包导入事件。</summary>
         private static void UnregisterImportEvents()
         {
             AssetDatabase.importPackageCompleted -= OnImportCompleted;
@@ -175,6 +185,7 @@ namespace Game.Editor
             AssetDatabase.importPackageCancelled -= OnImportCancelled;
         }
 
+        /// <summary>清除准备流程的事件和状态，并在批处理时以相应的退出码结束。</summary>
         private static void Finish(Exception error)
         {
             if (!operationRunning)
@@ -208,6 +219,7 @@ namespace Game.Editor
             return EnsureFontAsset(SourceFontPath, FontAssetPath, "TowerDefenseUI", WarmCharacters());
         }
 
+        /// <summary>生成战斗 HUD 的常规和粗体资源，绑定粗体字重和通用字体回退。</summary>
         [MenuItem("Tools/Novorizon/Tower Defense/Prepare Battle HUD Fonts")]
         public static void GenerateBattleHudFonts()
         {
@@ -229,6 +241,7 @@ namespace Game.Editor
             Debug.Log("BATTLE_HUD_FONT_WEIGHTS_READY");
         }
 
+        /// <summary>创建或就地更新动态 SDF 字体，校验字体源和图集约束后重新预热字符。</summary>
         private static TMP_FontAsset EnsureFontAsset(string sourcePath, string assetPath, string name, string warmCharacters, int atlasSize = AtlasSize)
         {
             RequireEditMode();
@@ -335,6 +348,7 @@ namespace Game.Editor
             return font;
         }
 
+        /// <summary>将新生成的字体材质和图集保存为字体的子资源。</summary>
         private static void PersistSubAssets(TMP_FontAsset font)
         {
             if (!AssetDatabase.Contains(font.material))
@@ -358,6 +372,7 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>从常用文案、营地剧情和相关代码收集预热字符，并去重排序。</summary>
         private static string WarmCharacters()
         {
             const string labels = "塔防肉鸽三选一选择本局强化基地金币波次开始战斗暂停继续升级已满级伤害射程攻速建造点防御塔查看确认返回重试胜利失败守护成功失守离线原型账号登录结算设置音量敌人来袭空点击下方圆圈显示实际攻击范围无法检查当前完成解除状态恭喜获得卡牌组合生命地图路线剩余冷却训练挑战准备 →·×：，。！";
@@ -388,6 +403,7 @@ namespace Game.Editor
             return text.ToString();
         }
 
+        /// <summary>检查当前可以生成字体资产，避开 Play Mode 和脚本编译。</summary>
         private static void RequireEditMode()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)

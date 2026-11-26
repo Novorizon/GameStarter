@@ -12,8 +12,6 @@ namespace Game.HotUpdate.TowerDefense.Data
 {
     internal static class TowerDefenseMapObjectives
     {
-        private const string ForestOutpostGridAddress = "TowerDefense/Maps/ForestOutpostGrid";
-
         internal sealed class Settings
         {
             private readonly BattleObjective objective;
@@ -21,15 +19,28 @@ namespace Game.HotUpdate.TowerDefense.Data
             private readonly Position2[] routePoints;
             private readonly (float Width, float OriginX, float OriginY)? artFrame;
             private readonly GridNavigationMap navigation;
+            private readonly int minSpawnIntervalTicks;
+            private readonly int minSpawnDistance;
+            private readonly int enemyMoveSpeedPercent;
 
-            internal Settings(BattleObjective objective, TowerPlacementArea towerPlacement, Position2[] routePoints,
-                (float Width, float OriginX, float OriginY)? artFrame, GridNavigationMap navigation)
+            internal Settings(
+                BattleObjective objective,
+                TowerPlacementArea towerPlacement,
+                Position2[] routePoints,
+                (float Width, float OriginX, float OriginY)? artFrame,
+                GridNavigationMap navigation,
+                int minSpawnIntervalTicks,
+                int minSpawnDistance,
+                int enemyMoveSpeedPercent)
             {
                 this.objective = objective;
                 this.towerPlacement = towerPlacement;
                 this.routePoints = routePoints;
                 this.artFrame = artFrame;
                 this.navigation = navigation;
+                this.minSpawnIntervalTicks = minSpawnIntervalTicks;
+                this.minSpawnDistance = minSpawnDistance;
+                this.enemyMoveSpeedPercent = enemyMoveSpeedPercent;
             }
 
             internal void ApplyTo(FightConfiguration configuration)
@@ -37,6 +48,16 @@ namespace Game.HotUpdate.TowerDefense.Data
                 configuration.Objective = objective;
                 configuration.MapArtFrame = artFrame;
                 configuration.NavigationMap = navigation;
+                configuration.MinSpawnIntervalTicks = minSpawnIntervalTicks;
+                configuration.MinSpawnDistance = minSpawnDistance;
+                if (enemyMoveSpeedPercent != 100)
+                {
+                    foreach (var enemy in configuration.Enemies)
+                    {
+                        enemy.SpeedPerTick = Math.Max(1, (int)((long)enemy.SpeedPerTick * enemyMoveSpeedPercent / 100));
+                    }
+                }
+
                 if (routePoints != null)
                 {
                     if (configuration.Routes.Length != 1)
@@ -105,12 +126,16 @@ namespace Game.HotUpdate.TowerDefense.Data
             public string objectiveType = "";
             public string targetName = "";
             public int baseAttackIntervalTicks = 0;
+            public int minSpawnIntervalTicks = 0;
+            public int minSpawnDistance = 0;
+            public int enemyMoveSpeedPercent = 0;
             public int baseAttackWindupTicks = 0;
             public int escapesToDefeat = 0;
             public BaseUpgradeRule[] baseUpgrades = null;
             public AssaultRule assault = null;
             public MapPoint[] routePoints = null;
             public MapPoint[] roadCenterline = null;
+            public string navigationGrid = "";
             public TowerPlacementRule towerPlacement = null;
             public ArtFrameRule artFrame = null;
         }
@@ -121,30 +146,55 @@ namespace Game.HotUpdate.TowerDefense.Data
             foreach (var stage in stages)
             {
                 string address = "TowerDefense/Maps/" + Path.GetFileName(stage.MapAsset);
-                using var lease = await ResourceManager.Instance.AcquireAsync<TextAsset>(address, token, true);
-                GridNavigationMap navigation = null;
-                if (stage.Id == 1)
+                var asset = await ResourceManager.LoadAssetAsync<TextAsset>(address, token);
+                if (asset == null)
                 {
-                    using var grid = await ResourceManager.Instance.AcquireAsync<TextAsset>(ForestOutpostGridAddress, token, true);
-                    navigation = GridNavigationMap.Parse(grid.Asset.text);
+                    Debug.LogError("Battle map settings are unavailable: " + address);
+                    return null;
                 }
 
                 try
                 {
-                    settings.Add(stage.Id, Parse(lease.Asset.text, navigation));
+                    var rules = JsonUtility.FromJson<MapRules>(asset.text);
+                    GridNavigationMap navigation = null;
+                    if (!string.IsNullOrEmpty(rules?.navigationGrid))
+                    {
+                        string gridAddress = "TowerDefense/Maps/" + rules.navigationGrid;
+                        var grid = await ResourceManager.LoadAssetAsync<TextAsset>(gridAddress, token);
+                        if (grid == null)
+                        {
+                            Debug.LogError("Battle navigation grid is unavailable: " + gridAddress);
+                            return null;
+                        }
+
+                        try
+                        {
+                            navigation = GridNavigationMap.Parse(grid.text);
+                        }
+                        finally
+                        {
+                            ResourceManager.Release(grid);
+                        }
+                    }
+
+                    settings.Add(stage.Id, Parse(rules, navigation));
                 }
-                catch (ArgumentException error)
+                catch (Exception error) when (error is ArgumentException || error is FormatException)
                 {
-                    throw new InvalidOperationException("Invalid battle map settings in " + address, error);
+                    Debug.LogError("Invalid battle map settings in " + address + ": " + error.Message);
+                    return null;
+                }
+                finally
+                {
+                    ResourceManager.Release(asset);
                 }
             }
 
             return settings;
         }
 
-        private static Settings Parse(string json, GridNavigationMap navigation)
+        private static Settings Parse(MapRules rules, GridNavigationMap navigation)
         {
-            var rules = JsonUtility.FromJson<MapRules>(json);
             if (rules == null || !Enum.TryParse(rules.objectiveType, out BattleObjectiveType type)
                 || type == BattleObjectiveType.LegacyBaseLeak || type.ToString() != rules.objectiveType)
             {
@@ -171,7 +221,20 @@ namespace Game.HotUpdate.TowerDefense.Data
             }
             var art = rules.artFrame;
             (float Width, float OriginX, float OriginY)? artFrame = art is { width: > 0 } ? (art.width, art.originX, art.originY) : null;
-            return new Settings(objective, ParseTowerPlacement(rules.towerPlacement), route, artFrame, navigation);
+            if (rules.enemyMoveSpeedPercent < 0 || rules.enemyMoveSpeedPercent > 100)
+            {
+                throw new ArgumentException("Enemy move speed percentage must be between 0 and 100.");
+            }
+
+            return new Settings(
+                objective,
+                ParseTowerPlacement(rules.towerPlacement),
+                route,
+                artFrame,
+                navigation,
+                rules.minSpawnIntervalTicks,
+                rules.minSpawnDistance,
+                rules.enemyMoveSpeedPercent == 0 ? 100 : rules.enemyMoveSpeedPercent);
         }
 
         private static TowerPlacementArea ParseTowerPlacement(TowerPlacementRule rule)

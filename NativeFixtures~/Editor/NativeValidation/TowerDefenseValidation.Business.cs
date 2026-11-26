@@ -15,6 +15,7 @@ namespace Game.Editor
         {
             CampButton(page, "PlayerProfile").onClick.Invoke();
             Require(FindCampPanel(page, "PlayerProfileDetails").activeSelf, "The profile button did not open the player archive.");
+            FindCampPanel(page, "GoalsTab").GetComponent<Toggle>().isOn = true;
             var labels = page.GetComponentsInChildren<TMP_Text>().Where(label => label.name == "GoalProgress").ToArray();
             Require(labels.Length == 3, "The archive did not show all real journey goals.");
             var experience = page.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Experience");
@@ -30,16 +31,34 @@ namespace Game.Editor
         private static void BeginPreparedExpedition(PlayerHubView page, bool replayOutpost = false)
         {
             CampButton(page, "EnterTowerDefense").onClick.Invoke();
-            Require(FindCampPanel(page, "ExpeditionPreparation").activeSelf, "The expedition entry bypassed preparation.");
+            var selection = FindCampPanel(page, "ExpeditionStageSelection");
+            var briefing = FindCampPanel(page, "ExpeditionBriefing");
+            Require(briefing.activeInHierarchy && !selection.activeInHierarchy, "The expedition entry did not open preparation first.");
+            CampButton(page, "ChooseExpeditionStage").onClick.Invoke();
+            Require(selection.activeInHierarchy && !briefing.activeInHierarchy, "Preparation did not open stage selection.");
+            CampButton(page, "BackStageSelection").onClick.Invoke();
+            Require(briefing.activeInHierarchy && !selection.activeInHierarchy, "Closing stage selection did not return to preparation.");
+            CampButton(page, "ChooseExpeditionStage").onClick.Invoke();
+            int stageId = replayOutpost ? 1 : CampSave().campaign.step == CampaignStep.Sluice ? 2 : 1;
+            var stage = CampButton(page, "Chapter" + stageId);
+            Require(stage.interactable, "The requested stage was unavailable on the selection page.");
+            stage.onClick.Invoke();
+            Require(selection.activeInHierarchy && !briefing.activeInHierarchy, "Previewing a stage closed the selection page.");
+            var confirmStage = CampButton(page, "ConfirmStageSelection");
+            Require(confirmStage.interactable, "The requested stage could not be confirmed.");
+            confirmStage.onClick.Invoke();
+            Require(briefing.activeInHierarchy && !selection.activeInHierarchy, "Confirming a stage did not open its briefing.");
             Require(
                 UnityEngine.Object.FindObjectOfType<Game.HotUpdate.TowerDefense.Presentation.TowerDefensePrototypeView>() == null,
                 "Battle resources/views were created before confirmation.");
-            CampButton(page, "CancelExpedition").onClick.Invoke();
-            Require(!FindCampPanel(page, "ExpeditionPreparation").activeSelf, "Cancelling preparation did not return to the camp.");
+            CampButton(page, "BackExpedition").onClick.Invoke();
+            Require(!selection.activeInHierarchy && !briefing.activeInHierarchy, "Closing preparation did not return to camp.");
             CampButton(page, "EnterTowerDefense").onClick.Invoke();
             if (replayOutpost)
             {
-                CampButton(page, "Chapter1").onClick.Invoke();
+                CampButton(page, "ChooseExpeditionStage").onClick.Invoke();
+                CampButton(page, "Chapter" + stageId).onClick.Invoke();
+                confirmStage.onClick.Invoke();
             }
 
             var labels = page.GetComponentsInChildren<TMP_Text>();

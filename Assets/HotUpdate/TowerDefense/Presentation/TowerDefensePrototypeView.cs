@@ -137,13 +137,13 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             RefreshInterface();
         }
 
-        // Lease ownership transfers before any native UI is created, including failed initialization.
+        // 资源引用在创建原生 UI 前移交，初始化失败时也由根对象销毁流程归还。
         public static TowerDefensePrototypeView Create(
             FightConfiguration config,
             TMP_FontAsset uiFont,
             Sprite map = null,
             uint randomSeed = 1,
-            List<IDisposable> assetLeases = null,
+            List<UnityEngine.Object> assets = null,
             ClientArt art = null,
             Texture2D hudAtlas = null)
         {
@@ -161,9 +161,9 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             var view = root.AddComponent<TowerDefensePrototypeView>();
             try
             {
-                if (assetLeases != null)
+                if (assets != null)
                 {
-                    root.AddComponent<PrototypeAssetLifetime>().Own(assetLeases);
+                    root.AddComponent<PrototypeAssetLifetime>().OwnAssets(assets);
                 }
 
                 view.Initialize(config, uiFont, map, randomSeed, art, hudAtlas);

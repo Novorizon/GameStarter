@@ -10,13 +10,108 @@ internal static class NavigationModuleVerification
     internal static void Run()
     {
         RoadCenter();
+        Turning();
+        SpaceSpawns();
         foreach (var algorithm in new[] { GridPathfinding.AStar, GridPathfinding.FlowField })
         {
+            ContinuousMotion(algorithm);
             Follow(algorithm);
+            WaitBeforeDetouring(algorithm);
             Bridges(algorithm);
             OppositeTraffic(algorithm);
             Footprints(algorithm);
         }
+    }
+
+    private static void ContinuousMotion(GridPathfinding algorithm)
+    {
+        const string rows = "#################\nS..............B#\n#################\n";
+        var map = GridNavigationMap.Parse("NAVGRID 1\nsize 17 3\ncell 500\norigin 0 0\ntarget 7750 750 200\nrows north-to-south\n" + rows);
+        var config = Configuration(map, (0, 1), algorithm);
+        config.Enemies[0].SpeedPerTick = 80;
+        var game = Start(config);
+        game.Step(6);
+        int last = game.Enemies[0].Position.X;
+        for (int tick = 0; tick < 55; tick++)
+        {
+            game.Step();
+            int position = game.Enemies[0].Position.X;
+            Require(position - last == 80, $"{algorithm}: a single enemy preserves its full speed across cell boundaries");
+            last = position;
+        }
+    }
+
+    private static void SpaceSpawns()
+    {
+        const string rows = "#################\nS..............B#\n#################\n";
+        var map = GridNavigationMap.Parse("NAVGRID 1\nsize 17 3\ncell 500\norigin 0 0\ntarget 7750 750 200\nrows north-to-south\n" + rows);
+        var config = Configuration(map, (0, 1), GridPathfinding.AStar);
+        config.MinSpawnIntervalTicks = 24;
+        config.MinSpawnDistance = 1500;
+        config.Enemies = new[]
+        {
+            config.Enemies[0],
+            new EnemyDefinition { Id = 2, Health = 100, SpeedPerTick = 120, BaseDamage = 1 }
+        };
+        config.Waves[0].Groups = new[] { Group(1), Group(2) };
+        config.Waves[0].Groups[0].Count = 2;
+        var game = Start(config);
+        var ticks = new System.Collections.Generic.List<long>();
+        int[] order = { 1, 2, 1 };
+        for (int tick = 0; tick < 120 && ticks.Count < order.Length; tick++)
+        {
+            var previous = game.Enemies.ToArray();
+            game.Step();
+            if (game.Enemies.Count == previous.Length)
+            {
+                continue;
+            }
+
+            Require(game.Enemies.Count == previous.Length + 1 && game.Enemies[^1].DefinitionId == order[ticks.Count], "Shared entrance preserves scheduled order");
+            Require(previous.All(enemy => enemy.Position.X - 250 >= 1500), "The entrance is clear by at least 1.5 metres before spawning");
+            Require(ticks.Count == 0 || game.Tick - ticks[^1] >= 24, "Shared entrance maintains a 1.2 second interval");
+            ticks.Add(game.Tick);
+        }
+
+        Require(ticks.Count == order.Length && ticks[1] - ticks[0] > 24, "A slow unit can delay the next spawn beyond the time limit");
+    }
+
+    private static void Turning()
+    {
+        int heading = GridMotion.Heading(new Position2(0, 0), new Position2(500, 0));
+        int target = GridMotion.Heading(new Position2(500, 0), new Position2(500, 500));
+        Require(heading == 90 && target == 0, "Heading matches Unity's XZ plane");
+        for (int tick = 1; tick <= 5; tick++)
+        {
+            heading = GridMotion.TurnTowards(heading, target);
+            Require(heading == 90 - tick * 18, "A right angle is turned gradually over five ticks");
+        }
+
+        Require(GridMotion.TurnTowards(179, -179) == -179, "Heading takes the shorter arc across 180 degrees");
+        Require(GridMotion.Heading(new Position2(0, 0), new Position2(0, -500)) == -180, "A southward turn uses the canonical angle");
+    }
+
+    private static void WaitBeforeDetouring(GridPathfinding algorithm)
+    {
+        var map = new GridNavigationMap(10, 5, 500, default, (_, _) => true);
+        var crowd = new GridCrowd(map, (8, 2), algorithm);
+        Require(crowd.TryAdd(1, (3, 2), (3, 2)) && crowd.TryAdd(2, (2, 2)), "Place a blocking unit and a follower");
+        for (int tick = 0; tick < 4; tick++)
+        {
+            Require(crowd.StepWithReservations() == 0, "A short delay does not trigger a sidestep");
+        }
+
+        Require(crowd.TryRemove(1) && crowd.StepWithReservations() == 1, "The follower moves as soon as its path clears");
+        Require(crowd.TryGetPosition(2, out var cell) && cell == (3, 2) && !crowd.IsAvoiding(2), "The follower keeps its route");
+
+        crowd = new GridCrowd(map, (8, 2), algorithm);
+        Require(crowd.TryAdd(1, (3, 2), (3, 2)) && crowd.TryAdd(2, (2, 2)), "Place a persistent blocker");
+        for (int tick = 0; tick < 8; tick++)
+        {
+            Require(crowd.StepWithReservations() == 0, "The follower waits 400 ms before detouring");
+        }
+
+        Require(crowd.StepWithReservations() == 1 && crowd.IsAvoiding(2), "An available bypass is used after the wait, even if the whole crowd stopped");
     }
 
     private static void RoadCenter()
@@ -27,6 +122,12 @@ internal static class NavigationModuleVerification
         Require(first.Y == -560 && first.Equals(second), "Road rows share the authored midpoint");
         var crowd = new GridCrowd(map, GridPathfinding.AStar);
         Require(crowd.TryAdd(1, (18, 13)) && !crowd.TryAdd(2, (18, 14)), "A centered lane cannot be occupied twice");
+
+        var convoy = new GridCrowd(map, (15, 13), GridPathfinding.AStar);
+        Require(convoy.TryAdd(1, (18, 13)) && convoy.TryAdd(2, (19, 14), (15, 14)), "Two logical rows can share a road centerline");
+        convoy.StepWithReservations();
+        Require(convoy.TryGetPosition(1, out var lead) && lead == (17, 13), "The lead reserves its forward step");
+        Require(convoy.TryGetPosition(2, out var rear) && rear == (18, 14), "A follower can reserve the same lane behind a moving lead");
     }
 
     private static void Follow(GridPathfinding algorithm)
@@ -56,7 +157,7 @@ internal static class NavigationModuleVerification
             int rear = game.Enemies[1].Position.X;
             Require(lead - rear >= GridMotion.FollowingGap(map.CellSize), "Units respect their minimum following gap");
             int advance = rear - previous;
-            if (previous > 0 && advance > 0 && advance <= 65)
+            if (previous > 0 && advance >= 45 && advance <= 55)
             {
                 longest = Math.Max(longest, ++consecutive);
             }
@@ -68,7 +169,7 @@ internal static class NavigationModuleVerification
             previous = rear;
         }
 
-        Require(longest >= 8, $"{algorithm}: fast unit follows slowly over several consecutive ticks ({longest})");
+        Require(longest >= 20, $"{algorithm}: fast unit matches the lead speed across several cells ({longest})");
     }
 
     private static void Bridges(GridPathfinding algorithm)

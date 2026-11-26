@@ -22,7 +22,7 @@
     "accountSession": 13
   },
   "tables": 14,
-  "startupOwner": "AOT Game.Startup",
+  "startupOwner": "AOT GameStarter.Runtime",
   "businessFlow": "First arrival Story -> island camp/profile/tasks -> expedition preparation -> tower defense -> island camp",
   "serverProfile": "Not connected; explicit local journey and camp profile",
   "startupDownloadUIProbe": "Synthetic native UI input25MiB/100MiB, not HTTP download acceptance",

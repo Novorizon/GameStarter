@@ -67,30 +67,23 @@ internal static partial class Program
                 Directory.Delete(temp, true);
             }
         });
-        Check("packaged resource fallback resets the old host package and uses offline resources", () =>
+        Check("packaged resource fallback resets the online package and uses offline resources", () =>
         {
             ResetEntry();
-            var previous = new YooAsset.ResourcePackage { InitializeStatus = YooAsset.EOperationStatus.Succeed };
-            YooAsset.YooAssets.Package = previous;
-            try
+            var content = new SelectedRelease("windows-x64", new ReleaseContent
             {
-                var content = new ReleaseContentContext("windows-x64", new ReleaseContent
-                {
-                    packageName = "DefaultPackage",
-                    version = "baseline-resources"
-                }, true);
-                using var startup = new GameHotUpdate(ResourceMode.Online, false);
-                var configuring = startup.ConfigureResourceModeAsync(content, System.Threading.CancellationToken.None);
-                Complete(configuring);
-                Equal(1, previous.Destroyed);
-                Equal("baseline-resources", content.PackageVersion);
-                True(configuring.GetAwaiter().GetResult() is YooAsset.OfflinePlayModeParameters);
-            }
-            finally
-            {
-                YooAsset.YooAssets.Package = null;
-                ResetEntry();
-            }
+                packageName = "DefaultPackage",
+                version = "baseline-resources"
+            }, true);
+            ManagerContracts.SelectedRelease = content;
+            Game.HotUpdateManager.Initialize();
+            Complete(Game.Resource.ResourceManager.InitializeAsync(ResourceMode.Online));
+            var result = Game.HotUpdateManager.HotUpdateAsync(System.Threading.CancellationToken.None);
+            Complete(result);
+            Equal(HotUpdateResult.Ready, result.Result);
+            Equal(ResourceMode.Offline, Game.Resource.ResourceManager.LastMode);
+            Equal("baseline-resources", content.PackageVersion);
+            ResetEntry();
         });
         Check("AOT entry has no reference to hot Tables or the Luban runtime", () =>
         {
@@ -100,27 +93,25 @@ internal static partial class Program
         });
         Check("HTTPS file roots are separated from the game TCP endpoint", () =>
         {
-            var settings = GameReleaseConfiguration.CreateSettings();
+            var settings = HotUpdateReleaseConfiguration.CreateHotUpdateSettings();
             True(settings.remoteBaseUrl.StartsWith("https://15000.top/game-updates/manifests/"));
             True(string.IsNullOrEmpty(settings.remoteFilesBaseUrl));
-            True(GameReleaseConfiguration.ResourceUrl("windows-x64", "DefaultPackage").StartsWith("https://15000.top/game-updates/assets/"));
+            True(HotUpdateReleaseConfiguration.ResourceUrl("windows-x64", "DefaultPackage").StartsWith("https://15000.top/game-updates/assets/"));
             Equal(443, new Uri(settings.remoteBaseUrl).Port);
-            Equal(22370, GameReleaseConfiguration.GameServerPort);
+            Equal(22370, HotUpdateReleaseConfiguration.GameServerPort);
         });
         Check("volume and binding settings restore after an entry restart", () =>
         {
             ResetEntry();
             var entry = CreateEntry();
-            var settings = GameSettings.Instance;
-            settings.SetMasterVolume(.4f);
-            settings.SetGroupVolume(AudioGroup.Music, .25f);
-            Complete(settings.RebindAsync("Move", 0));
+            GameSettings.SetMasterVolume(.4f);
+            GameSettings.SetGroupVolume(AudioGroup.Music, .25f);
+            Complete(GameSettings.RebindAsync("Move", 0));
             Complete(entry.ShutdownAsync());
             var next = CreateEntry();
-            Equal(.4f, AudioManager.Instance.MasterVolume);
-            Equal(.25f, AudioManager.Instance.GetGroupVolume(AudioGroup.Music));
-            Equal("test-binding", InputManager.Instance.SaveBindingOverrides());
-            Throws<InvalidOperationException>(() => settings.SetMasterVolume(.9f));
+            Equal(.4f, AudioManager.MasterVolume);
+            Equal(.25f, AudioManager.GetGroupVolume(AudioGroup.Music));
+            Equal("test-binding", InputManager.SaveBindingOverrides());
             Complete(next.ShutdownAsync());
             ResetEntry();
         });
@@ -128,36 +119,36 @@ internal static partial class Program
         {
             ResetEntry();
             var entry = CreateEntry();
-            AudioManager.Instance.MasterVolume = .6f;
+            AudioManager.MasterVolume = .6f;
             UnityEngine.Object.Invoke(entry, "OnApplicationPause", true);
-            Equal(.6f, LocalStorageManager.Instance.LoadJson<GamePreferences>("user-settings.json").master);
-            AudioManager.Instance.MasterVolume = .8f;
+            Equal(.6f, LocalStorage.LoadJson<GamePreferences>("user-settings.json").master);
+            AudioManager.MasterVolume = .8f;
             UnityEngine.Object.Invoke(entry, "OnApplicationFocus", false);
-            Equal(.8f, LocalStorageManager.Instance.LoadJson<GamePreferences>("user-settings.json").master);
+            Equal(.8f, LocalStorage.LoadJson<GamePreferences>("user-settings.json").master);
             ResetEntry();
         });
         Check("quit saves preferences before centralized service release without recreating managers", () =>
         {
             ResetEntry();
             var entry = CreateEntry();
-            AudioManager.Instance.MasterVolume = .63f;
+            AudioManager.MasterVolume = .63f;
             UnityEngine.Object.Invoke(entry, "OnApplicationQuit");
-            var saved = JsonUtility.FromJson<GamePreferences>(LocalStorageManager.Files["user-settings.json"]);
+            var saved = JsonUtility.FromJson<GamePreferences>(LocalStorage.Files["user-settings.json"]);
             Equal(.63f, saved.master);
             True(!InputManager.TryGetInstance(out _));
-            True(!LocalStorageManager.TryGetInstance(out _));
+            True(string.IsNullOrEmpty(LocalStorage.RootDirectory));
             ResetEntry();
         });
         Check("bad preferences remain intact until an explicit settings change", () =>
         {
             ResetEntry();
-            LocalStorageManager.Files["user-settings.json"] = "{\"master\":2,\"music\":1,\"sound\":1,\"voice\":1,\"ui\":1,\"bindings\":\"\"}";
-            string bad = LocalStorageManager.Files["user-settings.json"];
+            LocalStorage.Files["user-settings.json"] = "{\"master\":2,\"music\":1,\"sound\":1,\"voice\":1,\"ui\":1,\"bindings\":\"\"}";
+            string bad = LocalStorage.Files["user-settings.json"];
             var entry = CreateEntry();
-            GameSettings.Instance.Save();
-            Equal(bad, LocalStorageManager.Files["user-settings.json"]);
-            GameSettings.Instance.SetMasterVolume(.5f);
-            Equal(.5f, LocalStorageManager.Instance.LoadJson<GamePreferences>("user-settings.json").master);
+            GameSettings.Save();
+            Equal(bad, LocalStorage.Files["user-settings.json"]);
+            GameSettings.SetMasterVolume(.5f);
+            Equal(.5f, LocalStorage.LoadJson<GamePreferences>("user-settings.json").master);
             Complete(entry.ShutdownAsync());
             ResetEntry();
         });
@@ -184,7 +175,7 @@ internal static partial class Program
                 {
                     appId = Application.identifier,
                     platform = "windows-x64",
-                    channel = GameReleaseConfiguration.Channel,
+                    channel = HotUpdateReleaseConfiguration.Channel,
                     baselineId = "native-baseline",
                     version = 2,
                     assemblies = new[]

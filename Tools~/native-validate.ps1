@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$UnityEditor,
-    [ValidateSet("ImportSamples", "Compile", "Editor", "TowerDefense", "StartupCycles", "LocalSource", "Player", "SchemaPatch", "PatchPlayer")][string]$Phase = "Editor",
+    [ValidateSet("ImportSamples", "Compile", "Editor", "TowerDefense", "StartupCycles", "LocalSource", "Player")][string]$Phase = "Editor",
     [string]$ProjectPath = (Split-Path $PSScriptRoot -Parent),
     [switch]$PhoneLayout
 )
@@ -79,94 +79,31 @@ function Invoke-Unity([string]$method, [string]$name, [bool]$quit, [string[]]$ex
     }
 }
 
-function Invoke-NativeProbeBuild([string]$method, [string]$name) {
-    Assert-ValidationCheckoutClosed
-    $probeAssets = [ordered]@{
-        "GameEntry.NativeValidation.cs" = "Assets/Game/Runtime/GameEntry.NativeValidation.cs"
-        "HotGame.NativeValidation.cs" = "Assets/HotUpdate/HotGame.NativeValidation.cs"
-    }
-    $staged = [System.Collections.Generic.List[string]]::new()
-    try {
-        foreach ($probe in $probeAssets.GetEnumerator()) {
-            $source = Join-Path $project ("NativeFixtures~/RuntimeProbes/" + $probe.Key)
-            $asset = Join-Path $project $probe.Value
-            if ((Test-Path -LiteralPath $asset) -or (Test-Path -LiteralPath ($asset + ".meta"))) {
-                throw "Probe asset or metadata already exists: $asset. Check the validation checkout before retrying."
-            }
-            [System.IO.File]::Copy($source, $asset, $false)
-            $staged.Add($asset)
+Invoke-WithValidationEditor {
+    switch ($Phase) {
+        "ImportSamples" {
+            Invoke-Unity "Game.Editor.SampleValidation.ImportSamples" "import-samples" $true
         }
-
-        Invoke-Unity $method $name $true
-    }
-    finally {
-        if (Test-Path -LiteralPath (Join-Path $project "Temp/UnityLockfile")) {
-            Write-Warning "The validation checkout is still locked. Clean up staged probe files after Unity has closed."
+        "Compile" {
+            Invoke-Unity "Game.Editor.NativeValidation.CompileScripts" "compile" $true
         }
-        else {
-            foreach ($asset in $staged) {
-                foreach ($path in @($asset, ($asset + ".meta"))) {
-                    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
-                }
-            }
+        "Editor" {
+            Invoke-Unity "Game.Editor.NativeValidation.EditorSmoke" "editor" $false
+        }
+        "TowerDefense" {
+            $layout = @()
+            if ($PhoneLayout) { $layout += "--novorizon-phone-layout" }
+            Invoke-Unity "Game.Editor.TowerDefenseValidation.Run" "tower-defense" $false $layout
+        }
+        "StartupCycles" {
+            Invoke-Unity "Game.Editor.GameEntryValidation.Run" "startup-cycles" $false
+        }
+        "LocalSource" {
+            Invoke-Unity "Game.Editor.NativeValidation.BuildLocalPlayer" "local-source" $true
+        }
+        "Player" {
+            Invoke-Unity "Game.Editor.NativeValidation.BuildHybridPlayer" "player-build" $true
         }
     }
-}
-
-if ($Phase -ne "PatchPlayer") {
-    Invoke-WithValidationEditor {
-        switch ($Phase) {
-            "ImportSamples" {
-                Invoke-Unity "Game.Editor.SampleValidation.ImportSamples" "import-samples" $true
-            }
-            "Compile" {
-                Invoke-Unity "Game.Editor.NativeValidation.CompileScripts" "compile" $true
-            }
-            "Editor" {
-                Invoke-Unity "Game.Editor.NativeValidation.EditorSmoke" "editor" $false
-            }
-            "TowerDefense" {
-                $layout = @()
-                if ($PhoneLayout) { $layout += "--novorizon-phone-layout" }
-                Invoke-Unity "Game.Editor.TowerDefenseValidation.Run" "tower-defense" $false $layout
-            }
-            "StartupCycles" {
-                Invoke-Unity "Game.Editor.GameEntryValidation.Run" "startup-cycles" $false
-            }
-            "LocalSource" {
-                Invoke-Unity "Game.Editor.NativeValidation.BuildLocalPlayer" "local-source" $true
-            }
-            "Player" {
-                Invoke-NativeProbeBuild "Game.Editor.NativeValidation.BuildHybridPlayer" "player-build"
-            }
-            "SchemaPatch" {
-                # Use an isolated validation checkout: this adds a new table/type after the Player was built.
-                Copy-Item (Join-Path $project "NativeFixtures~/SchemaPatch/native_patch.xml") (Join-Path $project "Config/Luban/Defines/native_patch.xml") -Force
-                Invoke-Unity "Game.Editor.NativeValidation.GenerateTables" "schema-generation" $false
-                # A separate process imports the regenerated hot assembly before patch export.
-                Invoke-NativeProbeBuild "Game.Editor.NativeValidation.ExportPatch" "patch-export"
-                Write-Host "Validation-only payload: Artifacts/NativeValidation/Publish. Deploy assets and patches before manifests to the validation baseline."
-                Write-Host "Keep the original Player. Run -Phase PatchPlayer after publishing."
-            }
-        }
-    }
-}
-
-if ($Phase -in @("Player", "PatchPlayer")) {
-    $baseline = Get-Content (Join-Path $project "Assets/StreamingAssets/HotUpdate/builtin.json") -Raw | ConvertFrom-Json
-    $build = Join-Path $project ("Builds/windows-x64/" + $baseline.baselineId)
-    $player = Get-ChildItem $build -Filter *.exe | Select-Object -First 1
-    if (!$player) { throw "Built Player executable is missing: $build" }
-    $name = if ($Phase -eq "PatchPlayer") { "patch-player" } else { "player" }
-    $log = Join-Path $report ($name + ".log")
-    $arguments = @("-batchmode", "-nographics", "-logFile", "`"$log`"", "--novorizon-native-smoke")
-    if ($Phase -eq "PatchPlayer") { $arguments += @("--expect-luban-table", "TbNativePatchProbe") }
-    $process = Start-Process -FilePath $player.FullName -ArgumentList $arguments -PassThru
-    if (!$process.WaitForExit(180000)) { $process.Kill(); throw "Player smoke timed out" }
-    if ($process.ExitCode -ne 0) { throw "Player failed ($($process.ExitCode)); inspect $log" }
-    $text = Get-Content $log -Raw
-    if ($text -notmatch "NATIVE_PLAYER_READY") { throw "Player readiness marker is missing" }
-    if ($Phase -eq "PatchPlayer" -and $text -notmatch "NATIVE_SCHEMA_READY TbNativePatchProbe") { throw "New hot table was not loaded by the original Player" }
-    @{ phase=$name; success=$true; utc=[DateTime]::UtcNow.ToString("O"); log=$log } | ConvertTo-Json | Set-Content (Join-Path $report ($name + ".json"))
 }
 Write-Host "Native validation phase completed. Reports: $report"

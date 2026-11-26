@@ -5,14 +5,17 @@ using YooAsset.Editor;
 
 namespace Game.Editor
 {
+    /// <summary>配置塔防地图贴图和关卡目标文件的采集规则。</summary>
     [InitializeOnLoad]
     public static class TowerDefenseResourcesSetup
     {
+        /// <summary>待 Editor 初始化完成后同步塔防资源采集配置。</summary>
         static TowerDefenseResourcesSetup()
         {
             EditorApplication.delayCall += EnsureConfigured;
         }
 
+        /// <summary>将塔防地图和目标配置登记到默认资源包，按各自分包规则打包。</summary>
         public static void EnsureConfigured()
         {
             var package = AssetBundleCollectorSettingData.Setting.Packages.SingleOrDefault(value => value.PackageName == GameDataPaths.PackageName);
@@ -51,8 +54,10 @@ namespace Game.Editor
 
     }
 
+    /// <summary>将塔防源码路径转换成 TowerDefense 目录下的 YooAsset 地址。</summary>
     public sealed class TowerDefenseAddressRule : IAddressRule
     {
+        /// <summary>保留 TowerDefense 下的相对路径并去掉文件扩展名。</summary>
         public string GetAssetAddress(AddressRuleData data)
         {
             const string prefix = "Assets/GameAssets/";

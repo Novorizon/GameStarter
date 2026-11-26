@@ -12,7 +12,7 @@ namespace Game.HotUpdate.Client
 {
     public sealed class ClientArt : IDisposable
     {
-        private readonly List<IDisposable> leases = new List<IDisposable>();
+        private readonly List<UnityEngine.Object> assets = new List<UnityEngine.Object>();
         private readonly List<TMP_FontAsset> runtimeFonts = new List<TMP_FontAsset>();
         private readonly Dictionary<TravelerAppearance, Sprite> portraits = new Dictionary<TravelerAppearance, Sprite>();
         private Sprite[] campSprites;
@@ -51,17 +51,17 @@ namespace Game.HotUpdate.Client
             {
                 art.Font = await art.LoadFont(theme.Font, token);
                 art.Panel = await art.Load<Sprite>(theme.Panel, token);
-                if (ResourceManager.Instance.IsValid("Common/UI/CampHud"))
+                if (ResourceManager.IsValid("Common/UI/CampHud"))
                 {
                     art.campSprites = CampUI.SliceSkin(await art.Load<Texture2D>("Common/UI/CampHud", token));
                 }
 
-                if (ResourceManager.Instance.IsValid(TowerDefensePrototypeView.HudFontAddress))
+                if (ResourceManager.IsValid(TowerDefensePrototypeView.HudFontAddress))
                 {
-                    art.CampFont = await art.LoadFont(TowerDefensePrototypeView.HudFontAddress, token);
+                    art.CampFont = await art.LoadFont(TowerDefensePrototypeView.HudFontAddress, token, minimumSamplingSize: 64);
                 }
 
-                if (ResourceManager.Instance.IsValid("Common/Fonts/BattleHudBold"))
+                if (ResourceManager.IsValid("Common/Fonts/BattleHudBold"))
                 {
                     art.ExpeditionNumberFont = await art.LoadFont("Common/Fonts/BattleHudBold", token);
                 }
@@ -85,16 +85,22 @@ namespace Game.HotUpdate.Client
                 StartupArtwork.CacheTheme(picture.bytes, layout.text);
                 return art;
             }
-            catch
+            catch (OperationCanceledException)
             {
                 art.Dispose();
-                throw;
+                return null;
+            }
+            catch (Exception error)
+            {
+                art.Dispose();
+                Debug.LogException(error);
+                return null;
             }
         }
 
         private async Task LoadPortraitIfAvailable(TravelerAppearance appearance, string location, CancellationToken token)
         {
-            if (ResourceManager.Instance.IsValid(location))
+            if (ResourceManager.IsValid(location))
             {
                 portraits.Add(appearance, await Load<Sprite>(location, token));
             }
@@ -102,17 +108,21 @@ namespace Game.HotUpdate.Client
 
         private async Task<T> Load<T>(string location, CancellationToken token) where T : UnityEngine.Object
         {
-            var lease = await ResourceManager.Instance.AcquireAsync<T>(location, token, true);
-            leases.Add(lease);
-            return lease.Asset;
+            var asset = await ResourceManager.LoadAssetAsync<T>(location, token);
+            if (asset != null)
+            {
+                assets.Add(asset);
+            }
+
+            return asset;
         }
 
         private async Task<T> LoadOptional<T>(string location, CancellationToken token) where T : UnityEngine.Object
         {
-            return ResourceManager.Instance.IsValid(location) ? await Load<T>(location, token) : null;
+            return ResourceManager.IsValid(location) ? await Load<T>(location, token) : null;
         }
 
-        private async Task<TMP_FontAsset> LoadFont(string location, CancellationToken token)
+        private async Task<TMP_FontAsset> LoadFont(string location, CancellationToken token, int minimumSamplingSize = 0)
         {
             var source = await Load<TMP_FontAsset>(location, token);
             if (source.sourceFontFile == null)
@@ -121,13 +131,16 @@ namespace Game.HotUpdate.Client
             }
 
             // Dynamic glyphs belong to the running UI. Use a fresh atlas so importing a font asset cannot invalidate the open page.
+            int samplingSize = Mathf.Max(source.faceInfo.pointSize, minimumSamplingSize);
+            int padding = Mathf.CeilToInt(source.atlasPadding * samplingSize / (float)source.faceInfo.pointSize);
+            int minimumAtlasSize = minimumSamplingSize > source.faceInfo.pointSize ? 1024 : 0;
             var font = TMP_FontAsset.CreateFontAsset(
                 source.sourceFontFile,
-                source.faceInfo.pointSize,
-                source.atlasPadding,
+                samplingSize,
+                padding,
                 source.atlasRenderMode,
-                source.atlasWidth,
-                source.atlasHeight);
+                Mathf.Max(source.atlasWidth, minimumAtlasSize),
+                Mathf.Max(source.atlasHeight, minimumAtlasSize));
             if (font == null)
             {
                 throw new InvalidOperationException("Could not create a runtime UI font for " + location);
@@ -168,12 +181,12 @@ namespace Game.HotUpdate.Client
             }
 
             runtimeFonts.Clear();
-            foreach (var lease in leases)
+            foreach (var asset in assets)
             {
-                lease.Dispose();
+                ResourceManager.Release(asset);
             }
 
-            leases.Clear();
+            assets.Clear();
         }
 
         private static void DestroySprites(Sprite[] sprites)

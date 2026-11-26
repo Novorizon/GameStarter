@@ -1,68 +1,59 @@
 {
-  "version": 1,
+  "version": 2,
   "widgets": [
     {
-      "name": "Eyebrow",
-      "left": 0.61,
-      "bottom": 0.58,
-      "right": 0.93,
-      "top": 0.64,
-      "size": 23,
-      "text": "FOREST WARDENS",
-      "color": "#F2C76E"
-    },
-    {
       "name": "Title",
-      "left": 0.6,
-      "bottom": 0.44,
-      "right": 0.94,
-      "top": 0.59,
-      "size": 82,
-      "text": "翠林守卫",
-      "color": "#FAF5D9"
+      "left": 0.25,
+      "bottom": 0.61,
+      "right": 0.75,
+      "top": 0.76,
+      "size": 72,
+      "text": "GameStarter",
+      "color": "#F5E8BD"
     },
     {
       "name": "Subtitle",
-      "left": 0.61,
-      "bottom": 0.37,
-      "right": 0.94,
-      "top": 0.44,
-      "size": 25,
-      "text": "在林间筑起防线，守住每一束星光",
-      "color": "#C7D9BF"
+      "left": 0.25,
+      "bottom": 0.52,
+      "right": 0.75,
+      "top": 0.58,
+      "size": 24,
+      "text": "正在检查并准备游戏内容",
+      "color": "#F2E8CC"
     },
     {
       "name": "ProgressTrack",
-      "left": 0.61,
-      "bottom": 0.18,
-      "right": 0.94,
-      "top": 0.194
+      "left": 0.25,
+      "bottom": 0.25,
+      "right": 0.75,
+      "top": 0.278
     },
     {
       "name": "Message",
-      "left": 0.61,
-      "bottom": 0.21,
-      "right": 0.89,
-      "top": 0.26,
+      "left": 0.25,
+      "bottom": 0.29,
+      "right": 0.68,
+      "top": 0.35,
       "size": 23
     },
     {
       "name": "Percent",
-      "left": 0.89,
-      "bottom": 0.21,
-      "right": 0.94,
-      "top": 0.26,
-      "size": 23
+      "left": 0.68,
+      "bottom": 0.29,
+      "right": 0.75,
+      "top": 0.35,
+      "size": 23,
+      "color": "#F5D686"
     },
     {
       "name": "Hint",
-      "left": 0.61,
-      "bottom": 0.11,
-      "right": 0.94,
-      "top": 0.16,
+      "left": 0.25,
+      "bottom": 0.16,
+      "right": 0.75,
+      "top": 0.22,
       "size": 19,
-      "text": "选择防御塔，组合强化，守护林间哨站",
-      "color": "#AEC4A8"
+      "text": "更新完成后自动进入登录界面",
+      "color": "#E6DEC2"
     }
   ]
 }

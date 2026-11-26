@@ -5,17 +5,20 @@ using YooAsset.Editor;
 
 namespace Game.Editor
 {
+    /// <summary>配置共用界面、启动素材、字体和材质的 YooAsset 采集规则。</summary>
     [InitializeOnLoad]
     public static class ClientResourcesSetup
     {
         internal const string HudFontAssetPath = "Assets/GameAssets/Common/Fonts/BattleHudMedium.asset";
         internal const string HudBoldFontAssetPath = "Assets/GameAssets/Common/Fonts/BattleHudBold.asset";
 
+        /// <summary>待 Editor 初始化完成后同步共用资源采集配置。</summary>
         static ClientResourcesSetup()
         {
             EditorApplication.delayCall += EnsureConfigured;
         }
 
+        /// <summary>将共用界面、出征图像、已生成的字体和材质登记到默认资源包。</summary>
         public static void EnsureConfigured()
         {
             GameDataSetup.EnsureConfigured();
@@ -80,8 +83,10 @@ namespace Game.Editor
         }
     }
 
+    /// <summary>将共用资源路径转换成 Common 目录下的 YooAsset 地址。</summary>
     public sealed class ClientAddressRule : IAddressRule
     {
+        /// <summary>保留 Common 下的相对路径并去掉文件扩展名。</summary>
         public string GetAssetAddress(AddressRuleData data)
         {
             const string prefix = "Assets/GameAssets/";

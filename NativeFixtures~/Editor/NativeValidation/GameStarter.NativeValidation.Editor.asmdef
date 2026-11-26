@@ -3,7 +3,6 @@
   "references": [
     "GameStarter.Runtime",
     "GameStarter.Editor",
-    "Game.Startup",
     "Game.Framework.Core",
     "Game.Framework.Unity",
     "Game.Framework.HotUpdate",

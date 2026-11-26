@@ -283,10 +283,10 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             var title = Label("Title", menu, new Vector2(.12f, .80f), new Vector2(.88f, .95f), 40, TextAnchor.MiddleCenter);
             title.text = "系统菜单";
             title.fontStyle = FontStyles.Bold;
-            MakeButton("返回战场", menu, new Vector2(.14f, .614f), new Vector2(.86f, .757f), ToggleSystemMenu, style: HudPiece.Upgrade);
-            MakeButton("重新开始", menu, new Vector2(.14f, .449f), new Vector2(.86f, .592f), () => restartConfirm.SetActive(true));
-            MakeButton("回到营地", menu, new Vector2(.14f, .284f), new Vector2(.86f, .427f), RequestExit);
-            MakeButton("音量设置", menu, new Vector2(.14f, .119f), new Vector2(.86f, .262f), OpenAudioSettings);
+            MakeButton("返回战场", menu, new Vector2(.14f, .609f), new Vector2(.86f, .772f), ToggleSystemMenu, style: HudPiece.Upgrade);
+            MakeButton("重新开始", menu, new Vector2(.14f, .444f), new Vector2(.86f, .607f), () => restartConfirm.SetActive(true));
+            MakeButton("回到营地", menu, new Vector2(.14f, .279f), new Vector2(.86f, .442f), RequestExit);
+            MakeButton("音量设置", menu, new Vector2(.14f, .114f), new Vector2(.86f, .277f), OpenAudioSettings);
             CreateAudioSettings();
             systemMenu.SetActive(false);
 
@@ -295,8 +295,8 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             confirm.sizeDelta = new Vector2(460, 238);
             Label("Title", confirm, new Vector2(.10f, .65f), new Vector2(.90f, .86f), 36, TextAnchor.MiddleCenter).text = "重新开始？";
             Label("Hint", confirm, new Vector2(.10f, .42f), new Vector2(.90f, .63f), 24, TextAnchor.MiddleCenter).text = "当前布防和战斗进度将清空。";
-            MakeButton("取消", confirm, new Vector2(.07f, .13f), new Vector2(.47f, .35f), () => restartConfirm.SetActive(false));
-            MakeButton("确认重开", confirm, new Vector2(.53f, .13f), new Vector2(.93f, .35f), Restart);
+            MakeButton("取消", confirm, new Vector2(.07f, .086f), new Vector2(.485f, .37f), () => restartConfirm.SetActive(false));
+            MakeButton("确认重开", confirm, new Vector2(.515f, .086f), new Vector2(.93f, .37f), Restart);
             restartConfirm.SetActive(false);
         }
 
@@ -371,24 +371,23 @@ namespace Game.HotUpdate.TowerDefense.Presentation
 
         private void OpenAudioSettings()
         {
-            bool available = GameSettings.TryGetInstance(out var settings);
-            available &= AudioManager.TryGetInstance(out var audio);
-            if (available && audio.MasterVolume < 1f)
+            bool available = GameSettings.IsInitialized;
+            if (available && AudioManager.MasterVolume < 1f)
             {
                 // Preserve the effective volume of profiles saved with the old master slider.
-                float master = audio.MasterVolume;
+                float master = AudioManager.MasterVolume;
                 foreach (var group in new[] { AudioGroup.Music, AudioGroup.Sound, AudioGroup.Voice, AudioGroup.UI })
                 {
-                    settings.SetGroupVolume(group, audio.GetGroupVolume(group) * master, saveImmediately: false);
+                    GameSettings.SetGroupVolume(group, AudioManager.GetGroupVolume(group) * master, saveImmediately: false);
                 }
 
-                settings.SetMasterVolume(1f, saveImmediately: false);
+                GameSettings.SetMasterVolume(1f, saveImmediately: false);
                 volumeChanged = true;
             }
 
             foreach (var (group, control, percent) in volumeSliders)
             {
-                float volume = available ? audio.GetGroupVolume(group) : 1f;
+                float volume = available ? AudioManager.GetGroupVolume(group) : 1f;
                 int rounded = Mathf.RoundToInt(volume * 100);
                 control.SetValueWithoutNotify(rounded);
                 control.interactable = available;
@@ -408,25 +407,25 @@ namespace Game.HotUpdate.TowerDefense.Presentation
 
         private void ChangeVolume(AudioGroup group, float value)
         {
-            if (!GameSettings.TryGetInstance(out var settings) || !AudioManager.TryGetInstance(out _))
+            if (!GameSettings.IsInitialized)
             {
                 return;
             }
 
-            settings.SetGroupVolume(group, value, saveImmediately: false);
+            GameSettings.SetGroupVolume(group, value, saveImmediately: false);
             volumeChanged = true;
         }
 
         private void SaveAudioSettings()
         {
-            if (!volumeChanged || !GameSettings.TryGetInstance(out var settings))
+            if (!volumeChanged || !GameSettings.IsInitialized)
             {
                 return;
             }
 
             try
             {
-                settings.Save();
+                GameSettings.Save();
                 volumeChanged = false;
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
@@ -442,8 +441,8 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             panel.sizeDelta = new Vector2(460, 238);
             Label("Title", panel, new Vector2(.10f, .65f), new Vector2(.90f, .86f), 36, TextAnchor.MiddleCenter).text = "返回营地？";
             Label("Hint", panel, new Vector2(.10f, .42f), new Vector2(.90f, .63f), 24, TextAnchor.MiddleCenter).text = "当前防守将结束，未完成的战斗不会记入战绩。";
-            MakeButton("继续防守", panel, new Vector2(.07f, .13f), new Vector2(.47f, .35f), CancelExit);
-            MakeButton("确认返回", panel, new Vector2(.53f, .13f), new Vector2(.93f, .35f), () => ExitRequested?.Invoke());
+            MakeButton("继续防守", panel, new Vector2(.07f, .086f), new Vector2(.485f, .37f), CancelExit);
+            MakeButton("确认返回", panel, new Vector2(.515f, .086f), new Vector2(.93f, .37f), () => ExitRequested?.Invoke());
             exitConfirm.SetActive(false);
         }
 
@@ -810,6 +809,7 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             ApplyHudPiece(image, style);
             var button = panel.gameObject.AddComponent<HudPressButton>();
             button.targetGraphic = image;
+            FitHudHover(button, image, style);
             button.SetHoverTint(style switch
             {
                 HudPiece.Upgrade => HudPressButton.GreenHover,

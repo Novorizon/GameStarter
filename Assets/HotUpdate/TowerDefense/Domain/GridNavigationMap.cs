@@ -248,22 +248,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
             return new Position2(center.X + shift, center.Y + shift);
         }
 
-        internal bool HasOccupiedRoadPeer<T>(int index, T[] occupied, T owner) where T : class
-        {
-            var peers = roadPeers?[index];
-            if (peers != null)
-            {
-                foreach (int peer in peers)
-                {
-                    if (occupied[peer] != null && occupied[peer] != owner)
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
+        internal ReadOnlySpan<int> RoadPeers(int index) => roadPeers?[index];
 
         /// <summary>Returns the cost of entering a cell, or zero when it is blocked.</summary>
         public int GetTraversalCost((int X, int Y) cell) => Contains(cell) ? costs[cell.Y * Width + cell.X] : 0;

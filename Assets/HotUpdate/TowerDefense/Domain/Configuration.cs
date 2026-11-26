@@ -118,6 +118,8 @@ namespace Game.HotUpdate.TowerDefense.Domain
     {
         internal (float Width, float OriginX, float OriginY)? MapArtFrame { get; set; }
         internal GridNavigationMap NavigationMap { get; set; }
+        internal int MinSpawnIntervalTicks { get; set; }
+        internal int MinSpawnDistance { get; set; }
         internal GridPathfinding NavigationAlgorithm { get; set; } = GridPathfinding.AStar;
         public int StageId { get; set; }
         public string StageName { get; set; } = "林间哨站";
@@ -282,9 +284,11 @@ namespace Game.HotUpdate.TowerDefense.Domain
         public int MaxHealth { get; }
         public bool AttackingBase { get; }
         public long NextBaseAttackTick { get; }
+        internal int? FacingDegrees { get; }
 
         internal EnemySnapshot(
-            int id, int definitionId, int routeId, Position2 position, int health, int maxHealth, bool attackingBase, long nextBaseAttackTick)
+            int id, int definitionId, int routeId, Position2 position, int health, int maxHealth, bool attackingBase, long nextBaseAttackTick,
+            int? facingDegrees = null)
         {
             Id = id;
             DefinitionId = definitionId;
@@ -294,6 +298,7 @@ namespace Game.HotUpdate.TowerDefense.Domain
             MaxHealth = maxHealth;
             AttackingBase = attackingBase;
             NextBaseAttackTick = nextBaseAttackTick;
+            FacingDegrees = facingDegrees;
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Game.HotUpdate.Camp;
+using Game.HotUpdate.Client;
 using Game.HotUpdate.TowerDefense.Domain;
 using TMPro;
 using UnityEngine;
@@ -688,6 +689,36 @@ namespace Game.HotUpdate.TowerDefense.Presentation
                 HudPiece.LowHpFill => danger,
                 _ => surface
             };
+
+            if (image.TryGetComponent<HudPressButton>(out var button))
+            {
+                FitHudHover(button, image, piece);
+            }
+        }
+
+        private static void FitHudHover(HudPressButton button, Image image, HudPiece piece)
+        {
+            if (image.sprite == null)
+            {
+                button.SetHoverSpriteShape(0, 0);
+                return;
+            }
+
+            if (image.sprite.rect.width == 32 && image.sprite.rect.height == 32)
+            {
+                button.SetHoverSpriteShape(1, 10);
+                return;
+            }
+
+            float trim = piece == HudPiece.Selected ? 15 : 14;
+            float radius = piece switch
+            {
+                HudPiece.Panel => 30,
+                HudPiece.Card or HudPiece.Selected or HudPiece.Unavailable => 28,
+                HudPiece.Upgrade or HudPiece.Sell => 23,
+                _ => 22
+            };
+            button.SetHoverSpriteShape(trim, radius - (trim - 11));
         }
 
         private void ResizeHudFrame(Image image)

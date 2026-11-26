@@ -2,7 +2,7 @@
   "name": "Game.HotUpdate",
   "rootNamespace": "Game.HotUpdate",
   "references": [
-    "Game.Startup",
+    "GameStarter.Runtime",
     "Game.Framework.Core",
     "Game.Framework.Unity",
     "Game.Framework.HotUpdate",

@@ -8,12 +8,12 @@ namespace Game.HotUpdate.Client
 
         public LocalJourneyData Load()
         {
-            return LocalStorageManager.Instance.Exists(FileName) ? LocalStorageManager.Instance.LoadJson<LocalJourneyData>(FileName) : null;
+            return LocalStorage.Exists(FileName) ? LocalStorage.LoadJson<LocalJourneyData>(FileName) : null;
         }
 
         public void Save(LocalJourneyData value)
         {
-            LocalStorageManager.Instance.SaveJson(FileName, value);
+            LocalStorage.SaveJson(FileName, value);
         }
     }
 }

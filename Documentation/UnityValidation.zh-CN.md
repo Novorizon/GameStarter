@@ -10,7 +10,7 @@
 | 包仓库 | https://github.com/Novorizon/UnityPackages，`v0.1.0-preview.35`；manifest 固定提交 `5bf37118c412ce6f188340fe75661e54c0d91515` |
 | Editor | Unity 2022.3.62f1，或先明确记录使用的兼容版本 |
 | 场景 | Assets/Scenes/Bootstrap.unity |
-| 运行入口 | GameEntry 初始化资源/热更 Manager；GameHotUpdate 执行更新；HotGame 初始化业务并启动 ClientFlow |
+| 运行入口 | `GameEntry` 按 `enableHotUpdate` 选择普通启动或 HotUpdate；普通 `Game` 初始化业务，代码热更时由 `HotGame` 进入同一业务 |
 | 验证输出 | Artifacts/NativeValidation，完整 Unity 日志和 JSON；测试另保留 XML |
 
 ```sh
@@ -57,7 +57,7 @@ CompileScripts 在 Unity 完成 Editor 导入后，调用 HybridCLR 的脚本编
 bash Tools~/unity-validate.sh editor
 ```
 
-Windows 使用 native-validate.ps1 的 Editor 阶段。该阶段由 Editor 验收程序集轮询启动状态，得到 Ready 或失败后退出。检查 editor.json 和日志中的 LUBAN_EXAMPLE、HOT_UPDATE_READY、GAME_STARTER_READY。
+Windows 使用 native-validate.ps1 的 Editor 阶段。该阶段由 Editor 验收程序集轮询启动状态，得到 Ready 或失败后退出。检查 editor.json 和日志中的 LUBAN_EXAMPLE、GAME_READY、GAME_STARTER_READY。
 
 Bootstrap 使用已提交的 Luban 生成物与 YooAsset 模拟模式，不需要连接游戏服务器或下载站。默认没有公钥时不启用远程 DLL 下载。常规表生成使用 Unity 菜单 `Tools/Novorizon/GameStarter/1. Generate Tables`。
 
@@ -89,24 +89,19 @@ rm -f Artifacts/NativeValidation/gpu.xml
 
 不带 -quit，由 Test Runner 管理退出。XML 必须包含非零测试且全部通过。图形环境、平台模块或授权不足时记录具体失败条件，不把跳过写成通过；实际 Shader 渲染仍需图形环境验收。
 
-## 4. IL2CPP 主包与表结构补丁
+## 4. IL2CPP 正式客户端与热更
 
-该流程当前覆盖 Windows x64、Android ARM64、iOS ARM64。使用支持目标平台原生工具链的主机，Windows 验收脚本还会运行生成的 exe。在独立验收副本中执行以下命令，执行前关闭该副本的 Unity。
+该流程当前覆盖 Windows x64、Android ARM64、iOS ARM64。使用支持目标平台原生工具链的主机。正式热更验收不向 `Assets` 注入探针，也不使用特殊启动参数；客户端必须采用正常发行配置并连接测试服务器和测试 CDN。
 
 ```powershell
 .\Tools~\native-validate.ps1 -UnityEditor $unity -Phase Player
-.\Tools~\native-validate.ps1 -UnityEditor $unity -Phase SchemaPatch
-# 按发布步骤上传 assets、patches，最后发布 manifests 后：
-.\Tools~\native-validate.ps1 -UnityEditor $unity -Phase PatchPlayer
 ```
 
-Windows 本地源码包使用 PowerShell 的 `LocalSource` 阶段，输出到 `Builds/LocalSource`。
+Windows 本地源码包使用 PowerShell 的 `LocalSource` 阶段，输出到 `Builds/LocalSource`。构建用临时场景副本同时关闭 **Enable Hot Update** 和 **Enable Hot Game**，并将 **Resource Mode** 设为 **Offline**。
 
-`Player` 和 `SchemaPatch` 的构建步骤在启动 Unity 前临时导入 `NativeFixtures~/RuntimeProbes` 的两个探针，Unity 退出后清理导入的源码和 `.meta`。常规 Editor 和 Player 编译会省略这两个无实现的 partial 调用。若脚本被强制中断而遗留探针，常规 Player 构建和热更导出会要求先清理。
+`Player` 自动构建资源、准备公钥和基线、安装匹配的 HybridCLR 原生运行时，再构建正式 Player。构建完成后保持客户端不变，由测试服务器依次切换发布内容：资源更新、HotGame DLL 更新、资源与 DLL 同时更新。每次关闭并重新启动同一个客户端，观察正常下载进度和实际游戏内容变化；不得依靠测试弹窗、验收动画或专用日志暗号判断通过。
 
-BuildHybridPlayer 自动构建资源、准备公钥和基线、安装匹配的 HybridCLR 原生运行时，再构建验收 Player。SchemaPatch 会在验收副本中增加 TbNativePatchProbe，重新生成表和导出补丁。保留第一步生成的验收主包，用它运行 PatchPlayer。
-
-验收补丁输出到 `Artifacts/NativeValidation/Publish`，用于该验收基线。更新站为 https://15000.top/game-updates/，HTTPS 443。游戏 TCP 为 15000.top:22370，与下载独立。上传规则和 Nginx 配置见 [部署说明](../Deployment/README.md)。
+更新站为 https://15000.top/game-updates/，HTTPS 443。游戏 TCP 为 15000.top:22370，与下载独立。上传规则和 Nginx 配置见 [部署说明](../Deployment/README.md)。
 
 ## 结果记录
 

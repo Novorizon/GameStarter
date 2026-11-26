@@ -20,40 +20,40 @@ namespace Game.HotUpdate.Camp
         {
             this.journey = journey;
             ui = new CampUI(art);
-            var overlay = CampUI.Overlay("CampMissions", parent);
+            var overlay = CampUI.Overlay("CampMissions", parent, rightClickBack: Hide);
             root = overlay.gameObject;
-            var panel = ui.Panel("MissionJournal", overlay, .17f, .10f, .83f, .90f);
-            ui.Glyph(CampPiece.Journal, panel, .052f, .86f, .105f, .948f, CampUI.Mint);
-            ui.Text("Heading", panel, .119f, .891f, .65f, .96f, 40, "海岛手记", CampUI.Cream, bold: true);
-            ui.Text("Subtitle", panel, .121f, .838f, .62f, .891f, 20, "营地任务与补给", CampUI.Muted);
-            var chip = ui.Panel("JournalProgress", panel, .628f, .87f, .796f, .938f, CampPiece.Badge);
+            var panel = ui.Panel("MissionPanel", overlay, .17f, .10f, .83f, .90f);
+            ui.Glyph(CampPiece.Flag, panel, .052f, .86f, .105f, .948f, CampUI.Mint);
+            ui.Text("Heading", panel, .119f, .861f, .62f, .954f, CampUI.TitleSize, "营地任务", CampUI.Cream, bold: true);
+            var chip = ui.Panel("MissionProgress", panel, .628f, .87f, .796f, .938f, CampPiece.Badge);
             summary = ui.Text("Summary", chip, .07f, .10f, .93f, .90f, 21, "", CampUI.Mint, bold: true);
             summary.alignment = TextAlignmentOptions.Center;
-            ui.ActionButton("CloseMissions", panel, .824f, .86f, .95f, .946f, "关闭", Hide, icon: CampPiece.Close);
+            ui.ActionButton("CloseMissions", panel, .812f, .847f, .95f, .96f, "关闭", Hide, icon: CampPiece.Close);
             CampUI.Divider(panel, .053f, .826f, .947f, .828f);
 
-            const float rowHeight = 136;
-            const float rowStride = 146;
-            float contentHeight = Mathf.Max(rowHeight, journey.Camp.Tasks.Count * rowStride);
+            const float rowHeight = 150;
+            const float rowStride = 139;
+            float contentHeight = rowHeight + Mathf.Max(0, journey.Camp.Tasks.Count - 1) * rowStride;
             var list = CampUI.ScrollList("CampTaskList", panel, .052f, .119f, .96f, .808f, contentHeight);
             for (int i = 0; i < journey.Camp.Tasks.Count; i++)
             {
                 var task = journey.Camp.Tasks[i];
                 float top = 1 - i * rowStride / contentHeight;
                 var row = ui.Panel("CampTask " + task.Id, list, 0, top - rowHeight / contentHeight, 1, top, CampPiece.Card);
+                row.GetComponent<Image>().raycastTarget = false;
                 var emblem = ui.Panel("TaskEmblem", row, .035f, .294f, .102f, .806f, CampPiece.Control);
                 ui.Glyph(CampPiece.Flag, emblem, .17f, .15f, .83f, .85f, CampUI.Mint);
-                ui.Text("Title", row, .125f, .628f, .683f, .919f, 28, task.Name, CampUI.Cream, bold: true);
-                ui.Text("Goal", row, .125f, .354f, .689f, .628f, 20, task.Description, CampUI.Muted);
+                ui.Text("Title", row, .125f, .628f, .683f, .919f, CampUI.BodySize, task.Name, CampUI.Cream, bold: true);
+                ui.Text("Goal", row, .125f, .354f, .689f, .628f, CampUI.DetailSize, task.Description, CampUI.Cream);
                 Reward(row, .125f, CampPiece.Wood, task.Wood, CampUI.Gold);
                 Reward(row, .299f, CampPiece.Stone, task.Stone, CampUI.Mint);
                 Reward(row, .473f, CampPiece.Spark, task.Experience, CampUI.Cream);
                 CampUI.Divider(row, .709f, .16f, .711f, .84f);
-                var progress = ui.Text("Progress", row, .745f, .676f, .965f, .898f, 21, "", CampUI.Mint, bold: true);
+                var progress = ui.Text("Progress", row, .745f, .726f, .965f, .91f, CampUI.DetailSize, "", CampUI.Mint, bold: true);
                 progress.alignment = TextAlignmentOptions.Center;
-                var fill = ui.Meter(row, .764f, .571f, .945f, .643f);
+                var fill = ui.Meter(row, .764f, .653f, .945f, .701f);
                 int id = task.Id;
-                var button = ui.ActionButton("ClaimCampTask " + id, row, .744f, .12f, .967f, .516f, "领取奖励", () => claim(id));
+                var button = ui.ActionButton("ClaimCampTask " + id, row, .744f, .09f, .967f, .613f, "领取奖励", () => claim(id));
                 rows.Add((button, button.GetComponentInChildren<TMP_Text>(), progress, fill));
             }
 

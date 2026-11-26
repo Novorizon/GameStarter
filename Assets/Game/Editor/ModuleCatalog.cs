@@ -5,11 +5,13 @@ using System.Linq;
 
 namespace Game.Editor
 {
+    /// <summary>描述可选模块及依赖，并计算先装依赖、后装模块的安装顺序。</summary>
     [Serializable]
     internal sealed class ModuleCatalog
     {
         public ModuleSpec[] modules = Array.Empty<ModuleSpec>();
 
+        /// <summary>校验模块条目，按依赖拓扑顺序生成去重后的安装计划。</summary>
         internal ModuleSpec[] Plan(IEnumerable<string> selection)
         {
             var map = new Dictionary<string, ModuleSpec>(StringComparer.Ordinal);
@@ -28,6 +30,7 @@ namespace Game.Editor
             var result = new List<ModuleSpec>();
             var visiting = new HashSet<string>();
             var visited = new HashSet<string>();
+            // 递归访问依赖，使用当前路径检测循环，依赖全部排定后再加入本模块。
             void Visit(string id)
             {
                 if (visited.Contains(id))
@@ -63,6 +66,7 @@ namespace Game.Editor
         }
     }
 
+    /// <summary>可选模块的安装元数据，包括固定版本、依赖、替换项和可选配置入口。</summary>
     [Serializable]
     internal sealed class ModuleSpec
     {

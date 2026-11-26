@@ -46,12 +46,12 @@ def validate_project(root=ROOT):
     assert modules['com.code-philosophy.hybridclr']['embed']
     assert modules['com.novorizon.framework.hybridclr']['setupMethod'] == 'Configure'
     runtime = json.loads((root / 'Assets/Game/Runtime/GameStarter.Runtime.asmdef').read_text())
-    assert set(runtime['references']) == {'Game.Startup', 'Game.Framework.Core', 'Game.Framework.Unity', 'Game.Framework.HotUpdate', 'Game.Framework.Resources.YooAsset', 'Unity.InputSystem', 'YooAsset'}
+    assert set(runtime['references']) == {'Game.Framework.Core', 'Game.Framework.Unity', 'Game.Framework.HotUpdate', 'Game.Framework.Resources.YooAsset', 'YooAsset', 'Unity.TextMeshPro', 'Unity.ugui'}
     assert 'Editor' not in runtime.get('includePlatforms', [])
     generated = json.loads((root / 'Assets/HotUpdate/Generated/Data/Game.Data.Generated.asmdef').read_text())
     assert generated['name'] == 'Game.Data.Generated' and generated['references'] == ['Luban.Runtime'] and not generated['autoReferenced']
     editor = json.loads((root / 'Assets/Game/Editor/GameStarter.Editor.asmdef').read_text())
-    assert set(editor['references']) == {'GameStarter.Runtime', 'Game.Startup', 'Game.Framework.Data.Editor', 'Game.Framework.HotUpdate.Editor', 'YooAsset', 'YooAsset.Editor', 'Game.Framework.HotUpdate', 'Unity.TextMeshPro', 'Game.Framework.Core', 'Game.Framework.Unity'}
+    assert set(editor['references']) == {'GameStarter.Runtime', 'Game.Framework.Data.Editor', 'Game.Framework.HotUpdate.Editor', 'YooAsset', 'YooAsset.Editor', 'Game.Framework.HotUpdate', 'Unity.TextMeshPro', 'Game.Framework.Core', 'Game.Framework.Unity'}
     data_root = root / 'Assets/GameAssets/Data/Luban'
     data_manifest = json.loads((data_root / 'manifest.json').read_text())
     assert data_manifest['version'] == 1 and data_manifest['format'] == 'bin'
@@ -70,7 +70,7 @@ def validate_project(root=ROOT):
     assert not (root / 'Assets/Resources/NovorizonHotUpdateSettings.json').exists()
     hot = json.loads((root / 'Assets/HotUpdate/Game.HotUpdate.asmdef').read_text())
     assert hot['name'] == 'Game.HotUpdate'
-    assert set(hot['references']) == {'ECS', 'Game.Startup', 'Game.Data.Generated', 'Luban.Runtime', 'Game.Framework.Data', 'Game.Framework.Resources.YooAsset', 'Game.Framework.Network', 'Game.Framework.Story', 'GpuAnimator', 'Game.Framework.Core', 'Game.Framework.Unity', 'Game.Framework.Audio', 'Game.Framework.Input', 'Game.Framework.UI', 'Game.Framework.Network.Unity', 'Unity.InputSystem', 'Game.Framework.HotUpdate', 'Unity.ugui', 'Unity.TextMeshPro'}
+    assert set(hot['references']) == {'ECS', 'GameStarter.Runtime', 'Game.Data.Generated', 'Luban.Runtime', 'Game.Framework.Data', 'Game.Framework.Resources.YooAsset', 'Game.Framework.Network', 'Game.Framework.Story', 'GpuAnimator', 'Game.Framework.Core', 'Game.Framework.Unity', 'Game.Framework.Audio', 'Game.Framework.Input', 'Game.Framework.UI', 'Game.Framework.Network.Unity', 'Unity.InputSystem', 'Game.Framework.HotUpdate', 'Unity.ugui', 'Unity.TextMeshPro'}
     hot_project = root / 'Verification~/HotUpdate/HotUpdate.csproj'
     model = ET.parse(hot_project).getroot()
     assert model.findtext('.//DisableTransitiveProjectReferences', '').lower() == 'true'

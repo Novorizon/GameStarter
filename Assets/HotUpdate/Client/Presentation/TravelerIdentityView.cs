@@ -45,8 +45,8 @@ namespace Game.HotUpdate.Client
             var panel = ui.Panel("TravelerIdentity", parent, .215f, .13f, .785f, .87f);
             root = panel.gameObject;
             ui.Glyph(CampPiece.User, panel, .056f, .825f, .108f, .949f, CampUI.Mint);
-            heading = ui.Text("Title", panel, .125f, .867f, .95f, .957f, 40, "", CampUI.Cream, bold: true);
-            subtitle = ui.Text("Subtitle", panel, .127f, .805f, .95f, .867f, 21, "", CampUI.Muted);
+            heading = ui.Text("Title", panel, .125f, .867f, .95f, .957f, CampUI.TitleSize, "", CampUI.Cream, bold: true);
+            subtitle = ui.Text("Subtitle", panel, .127f, .805f, .95f, .867f, CampUI.DetailSize, "", CampUI.Cream);
             CampUI.Divider(panel, .057f, .792f, .947f, .794f);
 
             var preview = ui.Panel("TravelerPreview", panel, .055f, .085f, .393f, .767f, CampPiece.Card);
@@ -69,10 +69,10 @@ namespace Game.HotUpdate.Client
             }
 
             feedback = ui.Text("Feedback", panel, .44f, .179f, .947f, .264f, 21, "", CampUI.Muted);
-            var cancel = ui.ActionButton("CancelIdentity", panel, .44f, .085f, .675f, .173f, "取消", cancelled);
+            var cancel = ui.ActionButton("CancelIdentity", panel, .44f, .058f, .687f, .173f, "取消", cancelled);
             cancelCaption = cancel.GetComponentInChildren<TMP_Text>();
             cancelCaption.color = CampUI.Cream;
-            ui.ActionButton("SaveIdentity", panel, .712f, .085f, .947f, .173f, "保存", Save, CampPiece.Primary);
+            ui.ActionButton("SaveIdentity", panel, .698f, .058f, .947f, .173f, "保存", Save, CampPiece.Primary);
             nickname.onValueChanged.AddListener(UpdateNicknamePreview);
             Hide();
         }

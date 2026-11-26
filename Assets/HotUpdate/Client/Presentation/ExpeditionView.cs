@@ -1,35 +1,48 @@
 using System;
 using System.Linq;
+using System.Threading;
 using Game.HotUpdate.Camp;
 using Game.HotUpdate.TowerDefense.Domain;
+using Game.Resource;
 using TMPro;
+using UI;
 using UnityEngine;
 using UnityEngine.UI;
 using static Game.HotUpdate.Client.ExpeditionChrome;
 
 namespace Game.HotUpdate.Client
 {
-    /// <summary>出征准备页；展示已锁定的关卡配置和本次出征情报。</summary>
+    /// <summary>出征选关与准备；确认出征前展示所选关卡的情报。</summary>
     public sealed class ExpeditionView
     {
-        private sealed class StageTab
-        {
-            internal int StageId;
-            internal Button Button;
-            internal ExpeditionFrame Frame;
-            internal TMP_Text Number;
-            internal TMP_Text Name;
-            internal Image Lock;
-        }
+        private const float StageButtonHeight = 94;
+        private const float BriefingBottom = .188f;
+        private const float BriefingTop = .717f;
+        private const float BriefingSideInset = .016f;
 
         private readonly ClientFlow owner;
         private readonly ExpeditionChrome ui;
+        private readonly CampUI campUi;
         private readonly GameObject root;
+        private readonly RectTransform selectionPage;
+        private readonly RectTransform preparationPage;
         private GameObject intelRoot;
         private TMP_Text heading;
         private TMP_Text chapter;
         private TMP_Text objective;
-        private StageTab[] stageTabs;
+        private UIVirtualList stageList;
+        private string[] stageLabels;
+        private int previewStageIndex = -1;
+        private TMP_Text previewTitle;
+        private TMP_Text previewObjective;
+        private TMP_Text previewDetails;
+        private TMP_Text previewMapStatus;
+        private Image previewMap;
+        private TMP_Text briefingMapStatus;
+        private Image briefingMap;
+        private Button confirmStage;
+        private CancellationTokenSource mapRequest;
+        private Sprite mapAsset;
         private TMP_Text enemyTotal;
         private TMP_Text gold;
         private TMP_Text objectiveValue;
@@ -42,22 +55,11 @@ namespace Game.HotUpdate.Client
         private TMP_Text goalFailure;
         private TMP_Text suppliesNote;
         private TMP_Text clearGold;
-        private TMP_Text cardReward;
-        private TMP_Text terrainName;
-        private TMP_Text routeCount;
-        private TMP_Text reinforcementGap;
-        private TMP_Text enemyKinds;
-        private TMP_Text strategy;
-        private readonly TMP_Text[] tactics = new TMP_Text[3];
-        private RectTransform detailsPanel;
-        private RectTransform detailsBody;
-        private RectTransform detailsChevron;
-        private Button detailsToggle;
         private TMP_Text status;
         private RectTransform towerArea;
         private RectTransform enemyArea;
         private Button back;
-        private Button cancel;
+        private Button chooseStage;
         private Button confirm;
         private TMP_Text confirmCaption;
         private Button intel;
@@ -68,64 +70,103 @@ namespace Game.HotUpdate.Client
         {
             this.owner = owner;
             ui = new ExpeditionChrome(owner.Art);
-            var overlay = CampUI.Overlay("ExpeditionPreparation", parent, 1);
+            campUi = new CampUI(owner.Art);
+            var overlay = CampUI.Overlay("ExpeditionPreparation", parent, 1, Hide);
             root = overlay.gameObject;
             var artwork = CampUI.Area("Landscape", overlay, 0, 0, 1, 1);
             Texture("OutpostPainting", owner.Art.ExpeditionBackdrop, artwork, AspectRatioFitter.AspectMode.EnvelopeParent);
-            var page = CampUI.Area("ExpeditionPanel", overlay, 0, 0, 1, 1);
+            selectionPage = CampUI.Area("ExpeditionStageSelection", overlay, 0, 0, 1, 1);
+            BuildStageSelector(selectionPage);
+            preparationPage = CampUI.Area("ExpeditionBriefing", overlay, 0, 0, 1, 1);
+            var page = CampUI.Area("ExpeditionPanel", preparationPage, .11f, 0, .89f, 1);
+            back = campUi.ActionButton("BackExpedition", preparationPage, .908f, .928f, .986f, .993f, "返回", Hide);
             BuildHeader(page);
             BuildOverview(page);
-            BuildSummary(page);
+            BuildBriefingMap(page);
             BuildFooter(page);
-            BuildIntel(page);
+            BuildIntel(preparationPage);
+            preparationPage.gameObject.SetActive(false);
             root.SetActive(false);
         }
 
         private void BuildHeader(RectTransform page)
         {
-            var backFrame = Frame("BackExpedition", page, .015f, .937f, .071f, .988f, ExpeditionFrameStyle.Secondary);
-            ui.Icon(ExpeditionGlyph.Back, backFrame, .20f, .115f, .80f, .885f);
-            back = Bind(backFrame, Hide);
-            ui.Title("PageTitle", page, .083f, .94f, .421f, .991f, 38, "防御作战 · 关卡准备");
-            Rule(page, .078f, .931f, .302f, .933f, new Color(.90f, .75f, .50f, .65f));
-            Diamond(page, .303f, .932f, 6);
-            var banner = CampUI.Area("ChapterStandard", page, .027f, .768f, .116f, .925f);
+            campUi.Text("PageTitle", page, .015f, .94f, .421f, .991f, CampUI.TitleSize, "防御作战 · 关卡准备", CampUI.Cream, bold: true);
+            CampUI.Divider(page, .015f, .931f, .271f, .933f);
+            var banner = CampUI.Area("ChapterStandard", page, .015f, .768f, .106f, .925f);
             Texture("ForestCrest", owner.Art.ExpeditionBanner, banner, AspectRatioFitter.AspectMode.FitInParent);
-            chapter = ui.Title("Chapter", page, .116f, .886f, .547f, .925f, 30, "");
-            heading = ui.Title("Heading", page, .114f, .812f, .613f, .892f, 76, "");
-            objective = ui.Text("Objective", page, .118f, .762f, .613f, .811f, 24, "", Ink, wrap: true);
+            chapter = campUi.Text("Chapter", page, .116f, .886f, .547f, .925f, 30, "", CampUI.Mint, bold: true);
+            heading = campUi.Text("Heading", page, .114f, .812f, .613f, .892f, 72, "", CampUI.Cream, bold: true);
+            objective = campUi.Text("Objective", page, .118f, .762f, .89f, .811f, CampUI.BodySize, "", CampUI.Cream);
+        }
 
-            var selector = CampUI.Area("StageSelector", page, .654f, .765f, .985f, .923f);
-            stageTabs = new StageTab[owner.Stages.Count];
-            const int columns = 4;
-            int rows = Mathf.Max(1, Mathf.CeilToInt(stageTabs.Length / (float)columns));
-            float height = 1f / rows;
+        private void BuildStageSelector(RectTransform page)
+        {
+            var backFrame = Frame("BackStageSelection", page, .899f, .916f, .986f, .988f, ExpeditionFrameStyle.Secondary);
+            LabeledButton(backFrame, "返回", Hide, out _, CampUI.ActionSize);
+            ui.Title("StageSelectionTitle", page, .11f, .819f, .66f, .9f, CampUI.TitleSize, "选择关卡");
+            Rule(page, .11f, .802f, .89f, .804f, new Color(.90f, .75f, .50f, .65f));
+            var selector = CampUI.ScrollList("StageSelector", page, .11f, .108f, .352f, .777f, 0);
+            var scroll = selector.parent.GetComponent<ScrollRect>();
+            scroll.scrollSensitivity = StageButtonHeight;
+            stageList = scroll.gameObject.AddComponent<UIVirtualList>();
+            var template = Frame("StageRowTemplate", page, 0, 0, 0, 0, ExpeditionFrameStyle.Slate);
+            Bind(template, () => { });
+            ui.Title("StageNumber", template, .069f, .56f, .83f, .91f, 22, "");
+            ui.Text("StageName", template, .069f, .1f, .86f, .55f, 27, "", Ink);
+            ui.Icon(ExpeditionGlyph.Lock, template, .868f, .31f, .94f, .69f);
+            template.gameObject.SetActive(false);
+            stageLabels = new string[owner.Stages.Count];
             int sideNumber = 0;
-            for (int index = 0; index < stageTabs.Length; index++)
+            for (int index = 0; index < stageLabels.Length; index++)
             {
                 var stage = owner.Stages[index];
-                float left = index % columns / (float)columns;
-                float top = 1 - index / columns * height;
-                var tab = Frame("Chapter" + stage.Id, selector, left, top - height + .045f, left + .231f, top, ExpeditionFrameStyle.Slate);
-                string number = owner.Art.Campaign.IsSideBattle(stage.Id) ? "支线 " + (++sideNumber).ToString("00") : "第 " + stage.Id + " 章";
-                var code = ui.Title("StageNumber", tab, .095f, .51f, .905f, .934f, 22, number);
-                code.alignment = TextAlignmentOptions.Center;
-                var name = ui.Text("StageName", tab, .068f, .085f, .932f, .51f, 23, stage.Name, Ink);
-                name.alignment = TextAlignmentOptions.Center;
-                var lockIcon = ui.Icon(ExpeditionGlyph.Lock, tab, .787f, .608f, .937f, .904f);
-                stageTabs[index] = new StageTab
-                {
-                    StageId = stage.Id, Button = Bind(tab, () => Show(stage.Id)), Frame = tab.GetComponent<ExpeditionFrame>(),
-                    Number = code, Name = name, Lock = lockIcon
-                };
+                stageLabels[index] = owner.Art.Campaign.IsSideBattle(stage.Id) ? "支线 " + (++sideNumber).ToString("00") : "第 " + stage.Id + " 章";
             }
+
+            stageList.Configure(scroll, template.gameObject, StageButtonHeight, spacing: 5);
+            selector.anchorMax = new Vector2(.96f, 1);
+            stageList.SetItemCount(stageLabels.Length, BindStageRow);
+
+            var panel = Frame("StagePreview", page, .374f, .108f, .89f, .777f, ExpeditionFrameStyle.Panel);
+            panel.GetComponent<ExpeditionFrame>().raycastTarget = true;
+            previewTitle = ui.Title("PreviewTitle", panel, .039f, .859f, .96f, .969f, 40, "");
+            var mapFrame = Frame("StageMapFrame", panel, .038f, .329f, .962f, .848f, ExpeditionFrameStyle.Slate);
+            var map = CampUI.Area("StageMap", mapFrame, .014f, .024f, .986f, .976f);
+            previewMap = map.gameObject.AddComponent<Image>();
+            previewMap.preserveAspect = true;
+            previewMap.raycastTarget = false;
+            previewMapStatus = ui.Text("StageMapStatus", mapFrame, .05f, .39f, .95f, .61f, 23, "", Muted);
+            previewMapStatus.alignment = TextAlignmentOptions.Center;
+            previewObjective = ui.Text("PreviewObjective", panel, .04f, .2f, .96f, .319f, CampUI.BodySize, "", Ink, wrap: true);
+            previewDetails = ui.Text("PreviewDetails", panel, .04f, .06f, .69f, .191f, CampUI.DetailSize, "", Ink, wrap: true);
+            var confirmFrame = Frame("ConfirmStageSelection", panel, .729f, .041f, .962f, .197f, ExpeditionFrameStyle.Primary);
+            confirmStage = LabeledButton(confirmFrame, "确定", ConfirmStageSelection, out _, CampUI.ActionSize, primary: true);
+        }
+
+        private void BindStageRow(GameObject cell, int index)
+        {
+            var stage = owner.Stages[index];
+            bool available = owner.CanSelectStage(stage.Id);
+            cell.name = "Chapter" + stage.Id;
+            cell.GetComponent<ExpeditionFrame>().Style = index == previewStageIndex ? ExpeditionFrameStyle.Selected : ExpeditionFrameStyle.Slate;
+            var number = cell.transform.Find("StageNumber").GetComponent<TMP_Text>();
+            number.text = stageLabels[index];
+            number.color = available ? Color.white : Muted;
+            var name = cell.transform.Find("StageName").GetComponent<TMP_Text>();
+            name.text = stage.Name;
+            name.color = available ? Ink : Muted;
+            cell.transform.Find("LockIcon").gameObject.SetActive(!available);
+            var button = cell.GetComponent<Button>();
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() => PreviewStage(index));
         }
 
         private void BuildOverview(RectTransform page)
         {
-            var panel = Frame("BattleBrief", page, .060f, .211f, .579f, .717f, ExpeditionFrameStyle.Panel);
-            Section(panel, ExpeditionGlyph.Swords, "关卡概览", .875f, .973f, .252f);
-            var metrics = Frame("OverviewMetrics", panel, .041f, .647f, .959f, .866f, ExpeditionFrameStyle.Slate);
+            var panel = campUi.Panel("BattleBrief", page, BriefingSideInset, BriefingBottom, .552f, BriefingTop);
+            Section(panel, ExpeditionGlyph.Swords, "关卡概览", .887f, .969f, .252f);
+            var metrics = campUi.Panel("OverviewMetrics", panel, .041f, .665f, .959f, .883f, CampPiece.Card);
             const float third = 1f / 3f;
             var divider = new Color(.76f, .68f, .46f, .40f);
             Rule(metrics, third, .16f, third + .0012f, .84f, divider);
@@ -134,20 +175,19 @@ namespace Game.HotUpdate.Client
             gold = Metric(metrics, third, ExpeditionGlyph.Coins, "初始金币", out _);
             objectiveValue = Metric(metrics, 2 * third, ExpeditionGlyph.Gate, "基地耐久", out objectiveCaption);
 
-            Section(panel, ExpeditionGlyph.Flag, "关卡目标", .525f, .631f, .252f);
-            Diamond(panel, .084f, .468f, 10);
-            Diamond(panel, .084f, .389f, 10);
-            goal = ui.Text("DefenseGoal", panel, .109f, .429f, .947f, .509f, 27, "", Ink);
-            goalFailure = ui.Text("FailureCondition", panel, .109f, .350f, .947f, .430f, 27, "", Ink);
+            Section(panel, ExpeditionGlyph.Flag, "关卡目标", .576f, .658f, .252f);
+            var goals = campUi.Panel("ObjectiveCard", panel, .041f, .324f, .959f, .572f, CampPiece.Card);
+            campUi.Glyph(CampPiece.Check, goals, .045f, .563f, .097f, .811f, CampUI.Mint);
+            campUi.Glyph(CampPiece.Shield, goals, .045f, .189f, .097f, .437f, CampUI.Gold);
+            goal = campUi.Text("DefenseGoal", goals, .116f, .532f, .94f, .842f, CampUI.BodySize, "", CampUI.Cream);
+            goalFailure = campUi.Text("FailureCondition", goals, .116f, .158f, .94f, .468f, CampUI.BodySize, "", CampUI.Cream);
 
-            Rule(panel, .041f, .320f, .959f, .322f, divider);
-            Section(panel, ExpeditionGlyph.Chest, "局内奖励", .213f, .316f, .252f);
-            var rewards = Frame("RewardPreview", panel, .051f, .053f, .949f, .201f, ExpeditionFrameStyle.Slate);
+            Section(panel, ExpeditionGlyph.Chest, "局内奖励", .238f, .32f, .252f);
+            var rewards = campUi.Panel("RewardPreview", panel, .041f, .03f, .959f, .234f, CampPiece.Card);
             Rule(rewards, .5f, .22f, .5012f, .78f, divider);
             var coins = Reward(rewards, 0, ExpeditionGlyph.Coins, "防守金币");
             clearGold = ui.Number("RewardAmount", coins, .642f, .12f, .952f, .88f, 31);
-            var draft = Reward(rewards, .5f, ExpeditionGlyph.Scroll, "首张强化");
-            cardReward = ui.Title("DraftThreshold", draft, .633f, .12f, .972f, .88f, 25, "");
+            Reward(rewards, .5f, ExpeditionGlyph.Scroll, "首张强化");
         }
 
         private TMP_Text Metric(Transform band, float left, ExpeditionGlyph glyph, string label, out TMP_Text caption)
@@ -160,8 +200,7 @@ namespace Game.HotUpdate.Client
 
         private (TMP_Text Wood, TMP_Text Stone) Supply(Transform panel, float left, float right, bool won, out TMP_Text caption)
         {
-            var style = won ? ExpeditionFrameStyle.Victory : ExpeditionFrameStyle.Defeat;
-            var card = Frame(won ? "VictorySupply" : "DefeatSupply", panel, left, 0, right, 1, style);
+            var card = campUi.Panel(won ? "VictorySupply" : "DefeatSupply", panel, left, 0, right, 1, CampPiece.Card);
             ui.Icon(won ? ExpeditionGlyph.Laurel : ExpeditionGlyph.BrokenGate, card, .045f, .375f, .207f, .922f);
             string title = won ? "守住防线" : "基地失守";
             caption = ui.Title("Outcome", card, .226f, .558f, .467f, .941f, 27, title);
@@ -187,88 +226,38 @@ namespace Game.HotUpdate.Client
             return block;
         }
 
-        private void BuildSummary(RectTransform page)
+        private void BuildBriefingMap(RectTransform page)
         {
-            detailsPanel = Frame("BattleSummary", page, .602f, .248f, .94f, .717f, ExpeditionFrameStyle.Panel);
-            detailsBody = CampUI.Area("StageDetails", detailsPanel, 0, 0, 1, 1);
-            var header = CampUI.Area("ToggleStageDetails", page, .614f, .635f, .929f, .710f);
-            header.gameObject.AddComponent<Image>().color = Color.clear;
-            detailsToggle = CampUI.BindButton(header, ToggleDetails);
-            ui.Icon(ExpeditionGlyph.Helmet, header, .028f, .15f, .12f, .85f);
-            ui.Title("SummaryHeading", header, .145f, .08f, .48f, .92f, 35, "关卡详情");
-            Rule(header, .469f, .487f, .878f, .513f, new Color(.83f, .69f, .44f, .55f));
-            Diamond(header, .469f, .5f, 6);
-            detailsChevron = CampUI.Area("DetailChevron", header, .937f, .5f, .937f, .5f);
-            ChevronStroke(detailsChevron, -5.5f, 42);
-            ChevronStroke(detailsChevron, 5.5f, -42);
-
-            var terrain = SummaryRow(detailsBody, "Terrain", .600f, .817f, ExpeditionGlyph.Mountains, "地形类型", out terrainName);
-            routeCount = SummaryHint(terrain, "RouteCount", "");
-            var enemies = SummaryRow(detailsBody, "Reinforcements", .358f, .575f, ExpeditionGlyph.Helmet, "增援间隔", out reinforcementGap);
-            enemyKinds = SummaryHint(enemies, "EnemyKinds", "");
-            var strategyRow = SummaryRow(detailsBody, "DefenseTactics", .105f, .333f, ExpeditionGlyph.Swords, "推荐策略", out strategy);
-            for (int index = 0; index < tactics.Length; index++)
-            {
-                float left = .20f + index * .251f;
-                var chip = Frame("Tactic" + index, strategyRow, left, .122f, left + .235f, .465f, ExpeditionFrameStyle.Slate);
-                var label = ui.Text("Tactic", chip, .065f, .08f, .935f, .92f, 19, "", Ink);
-                label.alignment = TextAlignmentOptions.Center;
-                tactics[index] = label;
-            }
-
-            var detail = Frame("OpenExpeditionIntel", detailsBody, .563f, .022f, .95f, .090f, ExpeditionFrameStyle.Slate);
-            intel = LabeledButton(detail, "敌军、塔型与补给", OpenIntel, out _, 18);
-        }
-
-        private static void ChevronStroke(Transform parent, float offset, float angle)
-        {
-            var stroke = CampUI.Area("ChevronStroke", parent, .5f, .5f, .5f, .5f);
-            stroke.sizeDelta = new Vector2(16, 3);
-            stroke.anchoredPosition = new Vector2(offset, 0);
-            stroke.localRotation = Quaternion.Euler(0, 0, angle);
-            var image = stroke.gameObject.AddComponent<Image>();
-            image.color = Gold;
-            image.raycastTarget = false;
-        }
-
-        private void ToggleDetails()
-        {
-            bool expanded = !detailsBody.gameObject.activeSelf;
-            detailsBody.gameObject.SetActive(expanded);
-            detailsPanel.anchorMin = new Vector2(detailsPanel.anchorMin.x, expanded ? .248f : .629f);
-            detailsChevron.localRotation = expanded ? Quaternion.identity : Quaternion.Euler(0, 0, 180);
-        }
-
-        private RectTransform SummaryRow(Transform parent, string name, float bottom, float top, ExpeditionGlyph glyph, string label, out TMP_Text value)
-        {
-            var tile = Frame(name, parent, .036f, bottom, .964f, top, ExpeditionFrameStyle.Slate);
-            ui.Icon(glyph, tile, .043f, .126f, .164f, .874f);
-            ui.Title("Label", tile, .201f, .526f, .451f, .927f, 26, label);
-            value = ui.Text("Value", tile, .455f, .517f, .961f, .941f, 28, "", Ink);
-            value.fontStyle = FontStyles.Bold;
-            return tile;
-        }
-
-        private TMP_Text SummaryHint(Transform row, string name, string text)
-        {
-            return ui.Text(name, row, .201f, .091f, .96f, .481f, 21, text, Muted, wrap: true);
+            const float mapWidth = .388f;
+            const float mapRight = 1 - BriefingSideInset;
+            var panel = campUi.Panel("BriefingMap", page, mapRight - mapWidth, BriefingBottom, mapRight, BriefingTop);
+            chooseStage = campUi.ActionButton("ChooseExpeditionStage", panel, .3f, .787f, .7f, .96f, "选择关卡", ShowStageSelection);
+            var map = CampUI.Area("MapImage", panel, .035f, .213f, .965f, .775f);
+            briefingMap = map.gameObject.AddComponent<Image>();
+            briefingMap.preserveAspect = true;
+            briefingMap.raycastTarget = false;
+            briefingMap.enabled = false;
+            briefingMapStatus = campUi.Text("MapStatus", panel, .07f, .39f, .93f, .61f, 23, "", CampUI.Muted);
+            briefingMapStatus.alignment = TextAlignmentOptions.Center;
+            intel = campUi.ActionButton("OpenExpeditionIntel", panel, .703f, .028f, .953f, .209f, "详情", OpenIntel);
         }
 
         private void BuildFooter(RectTransform page)
         {
-            status = ui.Text("ExpeditionStatus", page, .15f, .161f, .85f, .204f, 19, "", Ink);
+            status = ui.Text("ExpeditionStatus", page, .15f, .146f, .85f, .184f, 19, "", Ink);
             status.alignment = TextAlignmentOptions.Center;
-            var returnFrame = Frame("CancelExpedition", page, .239f, .066f, .471f, .153f, ExpeditionFrameStyle.Secondary);
-            cancel = LabeledButton(returnFrame, "返回营地", Hide, out _, 39, ExpeditionGlyph.Tent);
-            var goFrame = Frame("ConfirmExpedition", page, .509f, .064f, .774f, .155f, ExpeditionFrameStyle.Primary);
-            confirm = LabeledButton(goFrame, "确认出征", Confirm, out confirmCaption, 41, ExpeditionGlyph.Swords, true);
+            var button = campUi.Panel("ConfirmExpedition", page, .407f, .044f, .593f, .139f, CampPiece.Primary);
+            confirm = CampUI.BindButton(button, Confirm, CampPiece.Primary);
+            campUi.Glyph(CampPiece.Flag, button, .19f, .2f, .355f, .8f, campUi.PrimaryInk);
+            confirmCaption = campUi.Text("Caption", button, .367f, .12f, .94f, .88f, CampUI.ActionSize, "确认出征", campUi.PrimaryInk, bold: true);
+            confirmCaption.enableWordWrapping = false;
         }
 
         private void BuildIntel(RectTransform page)
         {
-            var overlay = CampUI.Overlay("ExpeditionIntel", page, .88f);
+            var overlay = CampUI.Overlay("ExpeditionIntel", page, .88f, Hide);
             intelRoot = overlay.gameObject;
-            var panel = Frame("IntelPanel", overlay, .113f, .151f, .887f, .853f, ExpeditionFrameStyle.Panel);
+            var panel = campUi.Panel("IntelPanel", overlay, .113f, .151f, .887f, .853f);
             Section(panel, ExpeditionGlyph.Scroll, "战场情报", .872f, .978f, .192f);
             ui.Title("TowersHeading", panel, .051f, .766f, .451f, .856f, 29, "可部署防御塔");
             ui.Title("EnemiesHeading", panel, .494f, .766f, .95f, .856f, 29, "敌军情报");
@@ -279,8 +268,7 @@ namespace Game.HotUpdate.Client
             victorySupplies = Supply(supplies, 0, .45f, true, out victorySupplyCaption);
             defeatSupplies = Supply(supplies, .494f, 1, false, out defeatSupplyCaption);
             suppliesNote = ui.Text("SuppliesNote", panel, .05f, .049f, .69f, .139f, 21, "", Muted, wrap: true);
-            var close = Frame("CloseExpeditionIntel", panel, .717f, .043f, .951f, .144f, ExpeditionFrameStyle.Secondary);
-            LabeledButton(close, "返回准备", () => intelRoot.SetActive(false), out _, 25);
+            campUi.ActionButton("CloseExpeditionIntel", panel, .717f, .025f, .951f, .149f, "返回准备", () => intelRoot.SetActive(false));
             intelRoot.SetActive(false);
         }
 
@@ -310,23 +298,42 @@ namespace Game.HotUpdate.Client
         private void Section(Transform parent, ExpeditionGlyph glyph, string title, float bottom, float top, float titleRight)
         {
             ui.Icon(glyph, parent, .024f, bottom, .064f, top);
-            ui.Title(title, parent, .076f, bottom, titleRight, top, 35, title);
+            campUi.Text(title, parent, .076f, bottom, titleRight, top, 31, title, CampUI.Cream, bold: true);
             float middle = (top + bottom) * .5f;
-            Rule(parent, titleRight + .008f, middle - .0012f, .973f, middle + .0012f, new Color(.83f, .69f, .44f, .55f));
-            Diamond(parent, titleRight + .016f, middle, 6);
+            CampUI.Divider(parent, titleRight + .008f, middle - .0012f, .962f, middle + .0012f);
         }
 
-        private static void Diamond(Transform parent, float x, float y, float size)
+        public void Show()
         {
-            var rect = CampUI.Area("Diamond", parent, x, y, x, y);
-            rect.sizeDelta = Vector2.one * size;
-            rect.localRotation = Quaternion.Euler(0, 0, 45);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = Gold;
-            image.raycastTarget = false;
+            ShowPreparation(owner.Stage.Id);
         }
 
-        public void Show(int stageId = 0)
+        private void ShowStageSelection()
+        {
+            if (activePlan == null || owner.Entering)
+            {
+                return;
+            }
+
+            preparationPage.gameObject.SetActive(false);
+            selectionPage.gameObject.SetActive(true);
+            root.transform.SetAsLastSibling();
+            root.SetActive(true);
+            int index = 0;
+            while (index < owner.Stages.Count && owner.Stages[index].Id != activePlan.Stage.Id)
+            {
+                index++;
+            }
+
+            if (index < owner.Stages.Count)
+            {
+                PreviewStage(index);
+                Canvas.ForceUpdateCanvases();
+                stageList.ScrollTo(index);
+            }
+        }
+
+        private void ShowPreparation(int stageId)
         {
             var plan = owner.PrepareExpedition(stageId);
             if (plan == null)
@@ -340,16 +347,127 @@ namespace Game.HotUpdate.Client
             chapter.text = plan.Chapter.title;
             objective.text = plan.Configuration.RelayRouteId == 0 ? plan.Chapter.objective : "守住主站。林道敌人会先经过点亮的副站。";
             UpdateBrief(plan);
-            Refresh();
+            selectionPage.gameObject.SetActive(false);
+            preparationPage.gameObject.SetActive(true);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
+            ShowBriefingMap();
+            Refresh();
+        }
+
+        private void ShowBriefingMap()
+        {
+            ReleaseMapPreview();
+            RequestStageMap(activePlan.Stage.MapAsset, briefingMap, briefingMapStatus);
+        }
+
+        private void ConfirmStageSelection()
+        {
+            if (selectionPage.gameObject.activeInHierarchy && previewStageIndex >= 0 && confirmStage.interactable)
+            {
+                ShowPreparation(owner.Stages[previewStageIndex].Id);
+            }
+        }
+
+        private void PreviewStage(int index)
+        {
+            if (!selectionPage.gameObject.activeInHierarchy || previewStageIndex == index)
+            {
+                return;
+            }
+
+            ReleaseMapPreview();
+            previewStageIndex = index;
+            var stage = owner.Stages[index];
+            var info = owner.Art.Campaign.Chapter(stage.Id);
+            bool available = owner.CanSelectStage(stage.Id);
+            previewTitle.text = stageLabels[index] + " · " + stage.Name;
+            previewObjective.text = info.objective;
+            previewDetails.text = string.Join(" · ", new[] { info.terrain, info.strategy, available ? null : "关卡尚未解锁" }
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+            confirmStage.interactable = available && !owner.Entering;
+            stageList.RefreshItems();
+            RequestStageMap(stage.MapAsset, previewMap, previewMapStatus);
+        }
+
+        private void RequestStageMap(string address, Image map, TMP_Text mapStatus)
+        {
+            mapStatus.text = "正在加载地图…";
+            var request = new CancellationTokenSource();
+            mapRequest = request;
+            LoadStageMap(address, map, mapStatus, request);
+        }
+
+        private async void LoadStageMap(string address, Image map, TMP_Text mapStatus, CancellationTokenSource request)
+        {
+            try
+            {
+                var asset = await ResourceManager.LoadAssetAsync<Sprite>(address, request.Token);
+                if (mapRequest != request)
+                {
+                    ResourceManager.Release(asset);
+                    return;
+                }
+
+                if (asset == null)
+                {
+                    mapStatus.text = "地图暂不可用";
+                    return;
+                }
+
+                mapAsset = asset;
+                map.sprite = asset;
+                map.enabled = true;
+                mapStatus.text = "";
+            }
+            catch (OperationCanceledException) when (request.IsCancellationRequested)
+            {
+            }
+            catch (Exception error)
+            {
+                if (mapRequest == request)
+                {
+                    mapStatus.text = "地图暂不可用";
+                    Debug.LogWarning("Could not load stage preview: " + error.Message);
+                }
+            }
+            finally
+            {
+                if (mapRequest == request)
+                {
+                    mapRequest = null;
+                }
+
+                request.Dispose();
+            }
+        }
+
+        internal void ReleaseMapPreview()
+        {
+            previewStageIndex = -1;
+            var request = mapRequest;
+            mapRequest = null;
+            request?.Cancel();
+            if (previewMap != null)
+            {
+                previewMap.enabled = false;
+                previewMap.sprite = null;
+            }
+
+            if (briefingMap != null)
+            {
+                briefingMap.enabled = false;
+                briefingMap.sprite = null;
+            }
+
+            ResourceManager.Release(mapAsset);
+            mapAsset = null;
         }
 
         private void UpdateBrief(ExpeditionPlan plan)
         {
             var config = plan.Configuration;
             var brief = plan.Briefing;
-            var assault = config.Objective.Assault ?? AssaultRules.Default;
             enemyTotal.text = brief.EnemyCount.ToString();
             gold.text = config.InitialGold.ToString();
             var camp = plan.CampLevel;
@@ -359,25 +477,6 @@ namespace Game.HotUpdate.Client
             defeatSupplies.Stone.text = "石料 +" + camp.DefeatStone;
             suppliesNote.text = plan.Supplies ?? "出征补给按营地等级结算。";
             clearGold.text = "+" + brief.Waves.Sum(wave => (long)wave.RewardGold);
-            cardReward.text = "击杀积分达 " + assault.FirstDraftPoints;
-            terrainName.text = plan.Chapter.terrain ?? "海岛地形";
-            int entrances = brief.Waves.SelectMany(wave => wave.RouteIds).Distinct().Count();
-            routeCount.text = config.HidePlannedRoutes ? "入口以开战情报为准。" : "本场有 " + entrances + " 条进攻路线。";
-            double gapSeconds = (long)assault.ReinforcementGapTicks * FightSession.TickMilliseconds / 1000.0;
-            reinforcementGap.text = gapSeconds.ToString("0.##") + " 秒";
-            enemyKinds.text = "共 " + brief.Enemies.Count + " 类敌军，持续来袭。";
-            strategy.text = plan.Chapter.strategy ?? "沿路分段布防";
-            var labels = plan.Chapter.tactics;
-            for (int index = 0; index < tactics.Length; index++)
-            {
-                bool available = labels != null && index < labels.Length && !string.IsNullOrWhiteSpace(labels[index]);
-                tactics[index].transform.parent.gameObject.SetActive(available);
-                if (available)
-                {
-                    tactics[index].text = labels[index];
-                }
-            }
-
             UpdateObjective(config, brief.EnemyCount);
         }
 
@@ -424,7 +523,7 @@ namespace Game.HotUpdate.Client
             {
                 var tower = towers[index];
                 float top = 1 - index * stride / height;
-                var row = Frame(tower.Name, list, 0, top - 68 / height, 1, top, ExpeditionFrameStyle.Slate);
+                var row = campUi.Panel(tower.Name, list, 0, top - 68 / height, 1, top, CampPiece.Card);
                 ui.Title("TowerName", row, .060f, .104f, .66f, .897f, 24, tower.Name);
                 ui.Icon(ExpeditionGlyph.Coins, row, .667f, .171f, .797f, .829f);
                 int cost = tower.Id == plan.Configuration.OpeningDiscountTowerId
@@ -444,7 +543,7 @@ namespace Game.HotUpdate.Client
             {
                 var enemy = enemies[index];
                 float top = 1 - index * stride / height;
-                var row = Frame(enemy.Name, list, 0, top - 65 / height, 1, top, ExpeditionFrameStyle.Slate);
+                var row = campUi.Panel(enemy.Name, list, 0, top - 65 / height, 1, top, CampPiece.Card);
                 ui.Title("EnemyName", row, .061f, .135f, .68f, .865f, 24, enemy.Name);
                 var count = ui.Text("Count", row, .70f, .135f, .938f, .865f, 23, "×" + enemy.Count, Ink);
                 count.alignment = TextAlignmentOptions.MidlineRight;
@@ -473,8 +572,17 @@ namespace Game.HotUpdate.Client
                 return;
             }
 
+            if (selectionPage.gameObject.activeSelf)
+            {
+                selectionPage.gameObject.SetActive(false);
+                preparationPage.gameObject.SetActive(true);
+                ShowBriefingMap();
+                return;
+            }
+
             owner.CancelExpedition();
             activePlan = null;
+            ReleaseMapPreview();
             root.SetActive(false);
         }
 
@@ -488,21 +596,9 @@ namespace Game.HotUpdate.Client
             bool ready = !owner.Entering && activePlan != null;
             confirm.interactable = ready;
             intel.interactable = ready;
-            detailsToggle.interactable = ready;
             back.interactable = !owner.Entering;
-            cancel.interactable = !owner.Entering;
+            chooseStage.interactable = ready;
             confirmCaption.text = owner.Entering ? "准备战场中…" : "确认出征";
-            foreach (var tab in stageTabs)
-            {
-                bool selected = tab.StageId == activePlan?.Stage.Id;
-                bool available = owner.CanSelectStage(tab.StageId);
-                tab.Button.interactable = !owner.Entering && available;
-                tab.Frame.Style = selected ? ExpeditionFrameStyle.Selected : ExpeditionFrameStyle.Slate;
-                tab.Name.color = available ? Ink : Muted;
-                tab.Number.color = available ? Color.white : Muted;
-                tab.Lock.gameObject.SetActive(!available);
-            }
-
             status.color = owner.ExpeditionError == null ? Ink : Loss;
             status.text = owner.ExpeditionError ?? (owner.Entering ? "正在载入战场资源" : "");
         }
@@ -522,6 +618,7 @@ namespace Game.HotUpdate.Client
                 if (started)
                 {
                     activePlan = null;
+                    ReleaseMapPreview();
                     root.SetActive(false);
                 }
 

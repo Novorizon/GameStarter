@@ -19,7 +19,7 @@ Say、Choice、背景/立绘、语音、视频、等待、Command、稳定节点
 由热更业务中的独立剧情协调对象提供 `PlayAsync(storyId, context, token)` 一类 API；这里只约定职责，未新增运行时接口。ClientFlow 在营地/战斗切换的业务边界调用它，GameEntry 不处理剧情，HotGame 只负责业务模块的装配与释放。
 
 - 内容适配：Luban 的触发配置引用 StorySequenceAsset 地址，Sequence 内节点列表保存完整段落；不为每句台词、每个选项独立建全局表。
-- 资源适配：项目实现 IStoryAssets，把 YooAsset 本次 AcquireAsync 租约交给 StoryAssetLease 释放回调。序列/Settings/舞台 Prefab 与立绘走 ui/story 标签，字体走 fonts，配音走 audio；有资源后再配置采集，不预先建空目录。所有正式剧情文字使用 TMP 和明确的字体。
+- 资源适配：项目实现 IStoryAssets，通过 `LoadAssetAsync<T>` 取得资源，并在剧情资源释放回调中调用 `ResourceManager.Release(asset)`。序列/Settings/舞台 Prefab 与立绘走 ui/story 标签，字体走 fonts，配音走 audio；有资源后再配置采集，不预先建空目录。所有正式剧情文字使用 TMP 和明确的字体。
 - 窗口适配：StoryStage 放入项目拥有的剧情 Popup；关闭等待 StoryPlayer/Launcher 的停止与清理，不清掉共享 UI 或资源。
 - 业务命令：IStoryCommands 只派发明确注册的动作，例如展示教学目标、通知章节标记；未知命令失败。正式奖励请求仍走任务/结算服务，不能允许文本参数直接修改账号余额。
 - 文字：使用本地化 key；中文字体、长文本、语言切换和真机阅读区域由项目验收。
@@ -40,4 +40,4 @@ Completed、Skipped、Cancelled、Failed 分别处理。第一次播放的完成
 
 当前没有向现有 Codex 对话发送消息的工具；Issue 是持久交接记录，不表示包维护对话已收到或开始实现。包方交付稳定 PR/SHA 后，本项目再单独升级并验证；不自动追踪其正在进行的优化分支。
 
-接入验收应覆盖：第一次/再次进入、取消/跳过/资源失败、退出时迟到租约、选卡与剧情互斥、多个暂停原因、存档恢复/换版、无重复发奖，以及真实 Unity 的 TMP/触控/资源释放。源码评估不替代这些验证。
+接入验收应覆盖：第一次/再次进入、取消/跳过/资源失败、退出时迟到的资源加载、选卡与剧情互斥、多个暂停原因、存档恢复/换版、无重复发奖，以及真实 Unity 的 TMP/触控/资源释放。源码评估不替代这些验证。

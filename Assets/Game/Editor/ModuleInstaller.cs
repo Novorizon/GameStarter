@@ -9,6 +9,7 @@ using UnityEngine;
 
 namespace Game.Editor
 {
+    /// <summary>通过 Unity Package Manager 安装可选模块，并在域重载后恢复任务。</summary>
     [InitializeOnLoad]
     internal static class ModuleInstaller
     {
@@ -19,9 +20,12 @@ namespace Game.Editor
         private static AddAndRemoveRequest adding;
         private static EmbedRequest embedding;
         private static InstallJob job;
+        /// <summary>当前是否存在安装任务。</summary>
         internal static bool Busy => job != null;
+        /// <summary>读取可选模块窗口显示的最近一条安装状态。</summary>
         internal static string Message => SessionState.GetString(MessageKey, "选择需要的模块，然后安装。");
 
+        /// <summary>保存可跨脚本重编译恢复的安装与配置位置。</summary>
         [Serializable]
         private sealed class InstallJob
         {
@@ -32,6 +36,7 @@ namespace Game.Editor
             public long setupDeadline;
         }
 
+        /// <summary>恢复当前 Editor 会话保留的安装任务并注册轮询。</summary>
         static ModuleInstaller()
         {
             string saved = SessionState.GetString(JobKey, "");
@@ -43,8 +48,10 @@ namespace Game.Editor
             EditorApplication.update += Tick;
         }
 
+        /// <summary>从工程的 JSON 文件加载可选模块目录。</summary>
         internal static ModuleCatalog ReadCatalog() => JsonUtility.FromJson<ModuleCatalog>(File.ReadAllText(CatalogPath));
 
+        /// <summary>按所选模块及其依赖建立安装任务，从后续 Editor 更新开始执行。</summary>
         internal static void Install(string[] selection)
         {
             if (Busy)
@@ -62,12 +69,14 @@ namespace Game.Editor
             Save("开始安装所选模块及其依赖。");
         }
 
+        /// <summary>记录安装位置及显示文字，使域重载后可以继续。</summary>
         private static void Save(string message)
         {
             SessionState.SetString(JobKey, JsonUtility.ToJson(job));
             SessionState.SetString(MessageKey, message);
         }
 
+        /// <summary>清理已结束的安装请求，保留最后的结果提示。</summary>
         private static void Finish(string message)
         {
             job = null;
@@ -79,6 +88,7 @@ namespace Game.Editor
             Debug.Log(message);
         }
 
+        /// <summary>轮询包查询、安装和嵌入请求。Editor 空闲时才推进安装。</summary>
         private static void Tick()
         {
             if (job == null || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode)
@@ -174,6 +184,7 @@ namespace Game.Editor
             }
         }
 
+        /// <summary>全部包就绪后，等待 Editor 程序集加载并按依赖顺序调用各包的配置方法。</summary>
         private static void ConfigureModules()
         {
             if (job.setupDeadline == 0)

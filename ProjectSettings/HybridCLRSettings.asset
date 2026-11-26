@@ -17,7 +17,9 @@ MonoBehaviour:
   hybridclrRepoURL: https://github.com/focus-creative-games/hybridclr
   il2cppPlusRepoURL: https://github.com/focus-creative-games/il2cpp_plus
   hotUpdateAssemblyDefinitions: []
-  hotUpdateAssemblies: []
+  hotUpdateAssemblies:
+  - Game.Data.Generated
+  - Game.HotUpdate
   preserveHotUpdateAssemblies: []
   externalHotUpdateAssembliyDirs: []
   linkPreserveLevel: 0

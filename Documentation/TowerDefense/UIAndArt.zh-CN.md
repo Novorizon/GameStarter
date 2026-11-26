@@ -19,7 +19,7 @@
 
 当前 `TowerDefensePrototypeView` 使用业务模块拥有的 Canvas。状态在左上，系统操作在右上，塔卡在右侧滚动列表中，选中塔后才显示底部详情。它会共享项目已有 EventSystem，必要时创建自有输入系统。Dispose 清理自有对象和相机。正式 Prefab 制作后，可把窗口迁到现有 `UIManager.Pages/Popups/Panels`，保留 Presenter 与领域命令接口。
 
-现有 UI 框架的 `OpenToken/Track` 用于一次窗口打开期间的任务与订阅，`DestroyToken/TrackUntilDestroyed` 用于整个视图实例。页面关闭要退订、取消迟到请求；Prefab 的 YooAsset 租约由现有 `YooAssetUIAssetLoader` 随原生实例销毁归还。业务不直接调用共享 `ReleaseHandle(location)` 来销毁其他窗口仍使用的资源。
+现有 UI 框架的 `OpenToken/Track` 用于一次窗口打开期间的任务与订阅，`DestroyToken/TrackUntilDestroyed` 用于整个视图实例。页面关闭要退订、取消迟到请求；Prefab 的 YooAsset 引用由现有 `YooAssetUIAssetLoader` 随原生实例销毁归还。每次加载对应一次 `ResourceManager.Release(asset)`，不会按地址释放其他窗口仍使用的资源。
 
 ## 战斗布局
 
@@ -55,7 +55,7 @@ imagegen 制作地图、卡牌图标、面板/卡框和按钮底图。图像不�
 | 按钮底图 | 主要、次要、禁用、选中等状态 | 文字独立；不能仅用亮度表示禁用或不足金币 |
 | 3D 单位 | 当前为程序化平面法线石塔、蓝顶基地和矮身怪物；网格共享 | 当前没有正式骨骼动画和 LOD；图片生成不等于完成3D资产 |
 
-资产清单 [ArtSources.json](ArtSources.json) 记录 imagegen 生成提示摘要、日期、用途、导入设置及文件哈希。图标为 3×3 图集，卡框/面板使用 180px 九宫格边距；文字和价格全部独立渲染。运行时所有地图、图标、卡框和字体均通过 YooAsset 租约取得，由业务 owner 在 UI/场景对象销毁后归还；不依靠 Inspector 直接引用把热更资源偷偷打回场景内置依赖。
+资产清单 [ArtSources.json](ArtSources.json) 记录 imagegen 生成提示摘要、日期、用途、导入设置及文件哈希。图标为 3×3 图集，卡框/面板使用 180px 九宫格边距；文字和价格全部独立渲染。运行时所有地图、图标、卡框和字体均通过 YooAsset 取得，每次加载引用由业务 owner 在 UI/场景对象销毁后调用 `ResourceManager.Release(asset)` 归还；不依靠 Inspector 直接引用把热更资源偷偷打回场景内置依赖。
 
 战斗 HUD 单独使用 `Common/UI/BattleHud`。`Tools~/build-battle-hud.py` 生成带柔光的九宫格面板、卡框、按钮与标签，以及 16 个功能图标。选中的塔卡和塔头像使用高亮边框。耐久条的轨道、常态填充和低耐久填充使用独立的胶囊图形，端帽按条高等比缩放。塔的立绘和金币图标取 `Common/UI/Icons`，名称、等级、价格和状态由 TMP 渲染。
 
@@ -90,4 +90,4 @@ TMP 字体使用合法来源的 Noto OTF 子集，随工程保留 OFL 授权与�
 
 先在目标手机设定预算，再决定敌人数、特效密度、贴图尺寸和是否使用 GPU Animator。原型允许简单对象便于查看；正式版本需测峰值怪物数、每 tick 目标查询、Canvas 重建、文字更新频率、生成/销毁和资源内存。对象池、空间索引和 ECS 应根据 Profiler 热点引入，不为少量演示单位先套完整 ECS。
 
-至少验收：三选一时模拟冻结、按钮无穿透、快速连点不重复扣费、切后台不爆补 tick、分辨率变化不遮挡地图、重开不叠加相机/EventSystem/事件监听、断线不把待结算奖励当已到账、所有 UI 资源在关闭和退出后按租约释放。批处理编译不能替代触控、实际画面、声音和目标手机性能验收。
+至少验收：三选一时模拟冻结、按钮无穿透、快速连点不重复扣费、切后台不爆补 tick、分辨率变化不遮挡地图、重开不叠加相机/EventSystem/事件监听、断线不把待结算奖励当已到账、所有 UI 资源在关闭和退出后逐次归还。批处理编译不能替代触控、实际画面、声音和目标手机性能验收。

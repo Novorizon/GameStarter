@@ -1,3 +1,7 @@
+# 通用 Unity 开发规范
+
+同一工作区有 [unity-development Skill](../unity-development/SKILL.md) 时，用它补充架构、命名、生命周期和资源管理规范。GameStarter 的具体约定如下。
+
 # C# 代码规范
 
 - `if`、`else`、`for`、`foreach`、`while`、`try`、`catch`、`finally` 的执行语句必须另起一行。

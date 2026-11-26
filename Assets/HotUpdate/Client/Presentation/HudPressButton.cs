@@ -16,6 +16,7 @@ namespace Game.HotUpdate.Client
         private bool pointerInside;
         private HudHoverFill hoverFill;
         private Color hoverTint = BlueHover;
+        private Vector2 hoverSpriteShape;
 
         internal void SetHoverTint(Color tint)
         {
@@ -24,6 +25,12 @@ namespace Game.HotUpdate.Client
             {
                 hoverFill.color = tint;
             }
+        }
+
+        internal void SetHoverSpriteShape(float inset, float radius)
+        {
+            hoverSpriteShape = new Vector2(inset, radius);
+            hoverFill?.SetVerticesDirty();
         }
 
         public override void OnPointerEnter(PointerEventData eventData)
@@ -77,9 +84,9 @@ namespace Game.HotUpdate.Client
                 rect.SetAsFirstSibling();
                 rect.anchorMin = Vector2.zero;
                 rect.anchorMax = Vector2.one;
-                rect.offsetMin = new Vector2(6f, 6f);
-                rect.offsetMax = -rect.offsetMin;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
                 hoverFill = layer.AddComponent<HudHoverFill>();
+                hoverFill.Button = this;
                 hoverFill.color = hoverTint;
                 hoverFill.raycastTarget = false;
             }
@@ -88,7 +95,14 @@ namespace Game.HotUpdate.Client
             {
                 hoverFill.enabled = visible;
             }
+
+            if (visible)
+            {
+                hoverFill.SetVerticesDirty();
+            }
         }
+
+        internal Vector2 HoverSpriteShape => hoverSpriteShape;
 
         private void LateUpdate()
         {
@@ -113,19 +127,70 @@ namespace Game.HotUpdate.Client
     // The translucent fill is composited above the existing sprite. Multiplicative tint can only darken a dark button.
     internal sealed class HudHoverFill : MaskableGraphic
     {
+        internal HudPressButton Button { private get; set; }
+
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
-            Rect rect = GetPixelAdjustedRect();
+            var graphic = Button != null ? Button.targetGraphic : null;
+            if (graphic == null)
+            {
+                return;
+            }
+
+            var rect = graphic.GetPixelAdjustedRect();
+            rect.position -= graphic.rectTransform.rect.center - rectTransform.rect.center;
             if (rect.width <= 0 || rect.height <= 0)
             {
                 return;
             }
 
-            const int cornerSteps = 4;
-            float radius = Mathf.Min(16f, Mathf.Min(rect.width, rect.height) * .38f);
-            var inset = rect.size * .5f - Vector2.one * radius;
-            Color32 tint = color;
+            if (graphic is ExpeditionFrame expedition)
+            {
+                expedition.PopulateHover(mesh, rect, color);
+                return;
+            }
+
+            if (!(graphic is Image image) || Button.HoverSpriteShape.y <= 0)
+            {
+                return;
+            }
+
+            float units = image.pixelsPerUnit * image.pixelsPerUnitMultiplier;
+            var sourceSize = image.rectTransform.rect.size;
+            if (sourceSize.x <= 0 || sourceSize.y <= 0)
+            {
+                return;
+            }
+
+            Vector2 scale = rect.size / sourceSize;
+            var sprite = image.overrideSprite;
+            if (sprite != null && image.type == Image.Type.Sliced)
+            {
+                var border = sprite.border;
+                scale.x = Mathf.Min(scale.x / units, rect.width / Mathf.Max(1, border.x + border.z));
+                scale.y = Mathf.Min(scale.y / units, rect.height / Mathf.Max(1, border.y + border.w));
+            }
+            else if (sprite != null)
+            {
+                scale = rect.size / sprite.rect.size;
+            }
+
+            Vector2 trim = scale * Button.HoverSpriteShape.x;
+            rect = Rect.MinMaxRect(rect.xMin + trim.x, rect.yMin + trim.y, rect.xMax - trim.x, rect.yMax - trim.y);
+            if (rect.width <= 0 || rect.height <= 0)
+            {
+                return;
+            }
+
+            const int cornerSteps = 8;
+            var radius = Vector2.Min(scale * Button.HoverSpriteShape.y, rect.size * .5f);
+            AddRoundedFill(mesh, rect, radius, color, cornerSteps);
+        }
+
+        private static void AddRoundedFill(VertexHelper mesh, Rect rect, Vector2 radius, Color32 tint, int cornerSteps)
+        {
+            var inset = rect.size * .5f - radius;
             mesh.AddVert(rect.center, tint, Vector2.zero);
             for (int corner = 0; corner < 4; corner++)
             {
@@ -135,7 +200,7 @@ namespace Game.HotUpdate.Client
                 for (int step = 0; step <= cornerSteps; step++)
                 {
                     float angle = (corner + step / (float)cornerSteps) * Mathf.PI * .5f;
-                    var offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                    var offset = new Vector2(Mathf.Cos(angle) * radius.x, Mathf.Sin(angle) * radius.y);
                     mesh.AddVert(center + offset, tint, Vector2.zero);
                 }
             }

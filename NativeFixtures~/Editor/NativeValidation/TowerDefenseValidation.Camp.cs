@@ -86,7 +86,7 @@ namespace Game.Editor
 
         private static LocalJourneyData CampSave()
         {
-            return LocalStorageManager.Instance.LoadJson<LocalJourneyData>("local-journey.json");
+            return LocalStorage.LoadJson<LocalJourneyData>("local-journey.json");
         }
 
         private static bool PrepareCampBeforeBattle(PlayerHubView page)
@@ -139,7 +139,7 @@ namespace Game.Editor
             {
                 Require(page.Scene.DisplayedLevel == 1, "Fresh camp did not show a tent.");
                 CampButton(page, "OpenCampMissions").onClick.Invoke();
-                Require(FindCampPanel(page, "CampMissions").activeSelf, "The task button did not open the journal.");
+                Require(FindCampPanel(page, "CampMissions").activeSelf, "The task button did not open the camp missions.");
                 Capture("camp-missions", () =>
                 {
                     var claim = CampButton(page, "ClaimCampTask 1");
@@ -160,6 +160,13 @@ namespace Game.Editor
                 Require(upgrade.interactable, "Camp setup was unavailable after arrival.");
                 int wood = CampSave().camp.wood;
                 upgrade.onClick.Invoke();
+                var catalog = FindCampPanel(page, "CampBuild");
+                var confirm = CampButton(page, "PrepareConstruction");
+                Require(catalog.activeInHierarchy && !confirm.gameObject.activeSelf, "Camp setup must start by selecting a facility.");
+                Canvas.ForceUpdateCanvases();
+                FindCampPanel(page, "WorkbenchFacility").GetComponentInChildren<Button>().onClick.Invoke();
+                Require(confirm.gameObject.activeInHierarchy && confirm.interactable, "Selecting the workbench did not enable construction.");
+                confirm.onClick.Invoke();
                 Require(CampSave().camp.level == 2 && CampSave().camp.wood == wood, "Camp setup did not persist without spending materials.");
                 Require(page.Scene.DisplayedLevel == 2, "Camp setup did not update the actual 3D camp.");
                 Require(!CampButton(page, "EnterTowerDefense").interactable, "Expedition was enabled before the outpost briefing.");
@@ -210,7 +217,7 @@ namespace Game.Editor
 
         private static void VerifyNativeCampMigration()
         {
-            var tables = DataManager.Instance.Get<cfg.Tables>();
+            var tables = DataManager.Get<cfg.Tables>();
             var store = new MigrationStore
             {
                 Data = JsonUtility.FromJson<LocalJourneyData>(
