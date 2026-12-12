@@ -11,19 +11,6 @@ namespace Game.Resource
     {
         private static readonly Dictionary<UnityEngine.Object, int> references = new Dictionary<UnityEngine.Object, int>();
         public static Task<UnityEngine.TextAsset> LoadTextAssetAsync(string location) => Task.FromResult(new UnityEngine.TextAsset());
-        private sealed class SceneLoader : Game.Framework.Scenes.ISceneLoader
-        {
-        }
-
-        public static Game.Framework.Scenes.ISceneLoader CreateSceneLoader()
-        {
-            if (!Initialized)
-            {
-                throw new InvalidOperationException("Initialize YooAsset before creating the scene loader.");
-            }
-
-            return new SceneLoader();
-        }
         public static bool Initialized
         {
             get;
@@ -193,7 +180,7 @@ namespace Game.Resource
             if (typeof(T) == typeof(UnityEngine.TextAsset))
             {
                 ManagerContracts.DataAcquisitions.Add(path);
-                if (path == "Data/Luban/manifest")
+                if (path == "Assets/Datas/Luban/manifest.json")
                 {
                     ManagerContracts.Calls.Add("tables");
                 }

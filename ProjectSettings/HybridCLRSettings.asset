@@ -19,6 +19,7 @@ MonoBehaviour:
   hotUpdateAssemblyDefinitions: []
   hotUpdateAssemblies:
   - Game.Data.Generated
+  - GameStarter.PlatformServices
   - Game.HotUpdate
   preserveHotUpdateAssemblies: []
   externalHotUpdateAssembliyDirs: []

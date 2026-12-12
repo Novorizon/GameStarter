@@ -2,7 +2,7 @@
 
 `Assets/GameAssets/TowerDefense/Maps/ForestOutpostGrid.bytes` 是地图的编辑源。地图宽 44 格、高 30 格，每格 500 毫米。世界原点取西南边界 `(-11000, -7560)`，数据行从北向南保存。
 
-`Assets/GameAssets/TowerDefense/Art/Map.png` 是对应的 2D 贴图。`Map.json` 保存关卡使用的道路折线、炮塔落位范围和贴图对位参数。位置以格子数据为准，贴图以 55° 俯角呈现。
+`Assets/Arts/TowerDefense/Art/Map.png` 是对应的 2D 贴图。`Map.json` 保存关卡使用的道路折线、炮塔落位范围和贴图对位参数。位置以格子数据为准，贴图以 55° 俯角呈现。
 
 | 标记 | 地形 |
 | --- | --- |

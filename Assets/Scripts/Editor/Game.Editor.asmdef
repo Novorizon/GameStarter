@@ -1,0 +1,20 @@
+{
+  "name": "Game.Editor",
+  "rootNamespace": "Game.Editor",
+  "references": [
+    "Game",
+    "HybridCLR.Editor",
+    "YooAsset",
+    "YooAsset.Editor",
+    "HybridCLR.Runtime",
+    "Unity.TextMeshPro",
+    "Unity.ugui",
+    "Game.Framework.Core",
+    "Game.Framework.UI"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true,
+  "allowUnsafeCode": false
+}

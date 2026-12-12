@@ -152,7 +152,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   enableHotUpdate: 1
-  enableHotGame: 1
   resourceMode: 1
   simulateResourcesInEditor: 1
 --- !u!4 &2117158249

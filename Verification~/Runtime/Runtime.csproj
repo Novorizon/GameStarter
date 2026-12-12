@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <AssemblyName>GameStarter.Runtime</AssemblyName>
+    <AssemblyName>Game</AssemblyName>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>CS0649</NoWarn>
@@ -12,9 +12,9 @@
     <ProjectReference Include="../HotUpdateContracts/HotUpdateContracts.csproj" />
     <ProjectReference Include="../Core/Core.csproj" />
     <ProjectReference Include="../FrameworkUnity/FrameworkUnity.csproj" />
-    <Compile Include="../../Assets/Game/Runtime/*.cs" />
-    <Compile Include="../../Assets/Game/Runtime/Resources/*.cs" />
-    <Compile Include="../../Assets/Game/Runtime/Startup/*.cs" />
+    <Compile Include="../../Assets/Scripts/Game/*.cs" />
+    <Compile Include="../../Assets/Scripts/Game/Resources/*.cs" />
+    <Compile Include="../../Assets/Scripts/Game/Startup/*.cs" />
     <Compile Include="AssemblyInfo.cs" />
     <Compile Include="GameEntry.ModelValidation.cs" />
     <Compile Include="StartupScreenBoundary.cs" />

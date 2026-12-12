@@ -7,8 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Assets/Plugins/UnityPackages/tools/FrameworkServicesVerification/UI/UI.csproj" />
-    <Compile Include="../../Assets/Game/Runtime/HotUpdateManager.cs" />
-    <Compile Include="../../Assets/Game/Runtime/Startup/StartupSnapshot.cs" />
+    <Compile Include="../../Assets/Scripts/Game/HotUpdateManager.cs" />
+    <Compile Include="../../Assets/Scripts/Game/Startup/StartupSnapshot.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Boundaries.cs" />
   </ItemGroup>

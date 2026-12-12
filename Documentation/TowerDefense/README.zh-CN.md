@@ -26,7 +26,7 @@
 
 `FightSession` 独立处理固定 tick 的造塔、升级、刷怪、命中、金币、基地损伤、波次、选卡和胜败。Luban 数据在接入边界转换为 `FightConfiguration`，表现层读取领域状态。
 
-代码入口：[领域配置](../../Assets/HotUpdate/TowerDefense/Domain/Configuration.cs)、[战斗会话](../../Assets/HotUpdate/TowerDefense/Domain/FightSession.cs)、[账号/结算契约](../../Assets/HotUpdate/TowerDefense/Online/BackendContracts.cs)、[账号会话协调](../../Assets/HotUpdate/TowerDefense/Online/AccountSession.cs)。
+代码入口：[领域配置](../../Assets/Scripts/HotGame/TowerDefense/Domain/Configuration.cs)、[战斗会话](../../Assets/Scripts/HotGame/TowerDefense/Domain/FightSession.cs)、[账号/结算契约](../../Assets/Scripts/HotGame/TowerDefense/Online/BackendContracts.cs)、[账号会话协调](../../Assets/Scripts/HotGame/TowerDefense/Online/AccountSession.cs)。
 
 `TowerDefensePrototypeView` 将命令交给领域会话，并根据会话状态生成占位场景和运行时 UI。原型使用临时 Canvas 与简单 3D 占位物；它不代表正式美术、完整页面流程或后端已经上线。验收以本次代码、测试和运行记录为准，不能仅凭设计文档认定功能完成。
 

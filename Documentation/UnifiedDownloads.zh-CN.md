@@ -9,15 +9,13 @@ GameEntry
   → ResourceManager.InitializeAsync(resourceMode)
   → enableHotUpdate ? HotUpdateManager.HotUpdateAsync() : 使用内置资源
   → 远端不可用时由 GameEntry 调用 ResourceManager.ReinitializeAsync(Offline)
-  → enableHotUpdate && enableHotGame
-      ? HotUpdateManager.StartHotGameAsync()
-      : GameEntry.StartGameAsync()
+  → HotUpdateManager.StartHotGameAsync()
+  → HotGame.InitializeAsync()
 ```
 
-- `enableHotUpdate == false`：使用内置 YooAsset 资源，启动编进 Player 的普通 `Game`。
-- `enableHotUpdate == true && enableHotGame == false`：YooAsset 检查并下载全部缺失资源，然后启动普通 `Game`。
-- `enableHotUpdate == true && enableHotGame == true`：YooAsset 先下载全部缺失资源，然后读取同一资源版本内的 DLL 和 AOT 元数据，通过 HybridCLR 启动 `HotGame`。
-- Editor 始终启动已编译的普通 `Game`；`simulateResourcesInEditor` 只决定 YooAsset 是否使用编辑器模拟模式。
+- `enableHotUpdate` 关闭时，Player 使用内置 YooAsset 资源包中的 HotGame DLL 和 AOT 元数据。
+- `enableHotUpdate` 开启时，YooAsset 先更新资源，再从可用的资源包读取 HotGame DLL 和 AOT 元数据。远端资源不可用时，`GameEntry` 切换到内置包。
+- Editor 直接启动已编译的 `HotGame`。`simulateResourcesInEditor` 决定 YooAsset 是否使用编辑器模拟模式。
 
 YooAsset 根据远端 Package Manifest 与本地缓存判断文件是否缺失。它不需要判断某个文件是美术资源还是 DLL；二者都按资源地址、哈希和缓存状态处理。只有资源全部准备完成后，`StartHotGameAsync` 才读取代码资源。
 
@@ -39,7 +37,7 @@ YooAsset 根据远端 Package Manifest 与本地缓存判断文件是否缺失�
 - 调用 `HotGameLoader` 并持有返回的 `IGame`；
 - 向启动画面提供进度并在退出时关闭 HotGame。
 
-`GameEntry` 是唯一决策点。它根据两个开关决定是否更新资源，以及更新完成后启动 `Game` 还是 `HotGame`。`HotUpdateManager` 不再重复判断这些开关。
+`GameEntry` 决定资源准备方式。资源就绪后，它调用 `HotUpdateManager` 启动 `HotGame`。游戏模块由 `HotGame.InitializeAsync` 统一初始化。
 
 ## IGame 与反射
 
@@ -72,10 +70,9 @@ HotUpdate/HotGame/<assembly>.dll.bytes
 
 Tools → Novorizon → GameStarter：
 
-1. `Generate Tables`：生成 Luban 代码和数据。
-2. `Build Resources`：构建当前平台 YooAsset 包。
-3. `Build New Player`：生成 AOT 元数据与首版 HotGame DLL，打入内置 YooAsset 包，再构建 IL2CPP Player。
-4. `Export Update`：编译新的 HotGame DLL，构建包含全部普通资源和代码资源的 YooAsset 更新包，输出到 `Artifacts/Publish/assets/<app>/<platform>/DefaultPackage/`。
+- `2. Build Resources` 构建当前平台的 YooAsset 包。
+- `3. Build New Player` 生成 AOT 元数据与首版 HotGame DLL，打入内置 YooAsset 包，再构建 IL2CPP Player。
+- `4. Export Update` 编译新的 HotGame DLL，构建包含全部普通资源和代码资源的 YooAsset 更新包，输出到 `Artifacts/Publish/assets/<app>/<platform>/DefaultPackage/`。
 
 上传时先传 Bundle 和 Manifest，最后替换 Package 的版本指针。`resourceCdnUrl` 必须指向 `DefaultPackage` 目录。AOT API、主包契约或热更程序集依赖拓扑发生不兼容变化时，仍需发布新 Player。
 

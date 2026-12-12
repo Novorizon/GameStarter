@@ -14,7 +14,7 @@ YooAsset 的 `FileSystemParameters.CreateFileSystem` 使用 `Activator.CreateIns
 
 当时启动流程随后退回其他资源路径并输出 Ready，掩盖了内置文件系统初始化失败。因此验收不能只看最终 Ready，还必须拒绝初始化阶段的异常和错误日志。
 
-修复位于 `Assets/Game/Runtime/Startup/link.xml`，显式保留 YooAsset 的四个默认文件系统：
+修复位于 `Assets/Scripts/Game/Startup/link.xml`，显式保留 YooAsset 的四个默认文件系统：
 
 ```xml
 <assembly fullname="YooAsset">
@@ -58,7 +58,7 @@ YooAsset 的 `FileSystemParameters.CreateFileSystem` 使用 `Activator.CreateIns
 
 出现以下任一项时按新主包处理：
 
-- 修改 `Game.Framework.HotUpdate` 等 AOT/HotGame 共享契约或 AOT 类型布局。
+- 修改 `Game` 中的 `IGame` 等 AOT/HotGame 共享契约或 AOT 类型布局。
 - 修改 `link.xml`、`[Preserve]`、裁剪级别或 IL2CPP/HybridCLR 生成配置。
 - 新增当前主包没有的方法桥接、P/Invoke、反向 P/Invoke 或原生插件能力。
 - AOT 程序集、Unity 版本、HybridCLR 版本、目标平台或 Development/Release 构建选项发生变化。

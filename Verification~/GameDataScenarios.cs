@@ -14,17 +14,17 @@ internal static partial class Program
 {
     private static void GameDataScenarios()
     {
-        Check("compiled game startup publishes decoded YooAsset Tables before reporting Ready", () =>
+        Check("offline HotGame startup publishes decoded YooAsset Tables before reporting Ready", () =>
         {
             ResetEntry();
-            var entry = CreateEntry(enableHotGame: false);
+            var entry = CreateEntry(enableHotUpdate: false);
             Complete(WaitForEntryReadyAsync(entry));
             var tables = DataManager.Get<cfg.Tables>();
             Equal("示例配置", tables.TbExample.Get(1).Name);
             Equal("Second entry", tables.TbExample.Get(2).Name);
             True(StartupReady(entry));
             Equal(1, ManagerContracts.Calls.Count(name => name == "tables"));
-            True(ManagerContracts.DataAcquisitions.Contains("Data/Luban/tbtdstage") && ManagerContracts.DataAcquisitions.Contains("Data/Luban/tbtdcard"));
+            True(ManagerContracts.DataAcquisitions.Contains("Assets/Datas/Luban/tbtdstage.bytes") && ManagerContracts.DataAcquisitions.Contains("Assets/Datas/Luban/tbtdcard.bytes"));
             Equal(15, ManagerContracts.DataAcquisitions.Count);
             Equal(15, ManagerContracts.AssetsReleased);
             Complete(entry.ShutdownAsync());
@@ -36,13 +36,13 @@ internal static partial class Program
             ResetEntry();
             var read = ManagerContracts.LoadDataBytes;
             var pending = new TaskCompletionSource<byte[]>();
-            ManagerContracts.LoadDataBytes = (path, token) => path == "Data/Luban/tbexample" ? pending.Task : read(path, token);
+            ManagerContracts.LoadDataBytes = (path, token) => path == "Assets/Datas/Luban/tbexample.bytes" ? pending.Task : read(path, token);
             var entry = CreateEntry();
             True(!entry.StartupTask.IsCompleted);
             var ready = WaitForEntryReadyAsync(entry);
             True(!ready.IsCompleted);
             True(!DataManager.TryGet<cfg.Tables>(out _));
-            pending.SetResult(File.ReadAllBytes(GameDataPaths.DataOutput + "/tbexample.bytes"));
+            pending.SetResult(File.ReadAllBytes("Assets/Datas/Luban/tbexample.bytes"));
             Complete(ready);
             True(StartupReady(entry));
             Equal(2, DataManager.Get<cfg.Tables>().TbExample.DataList.Count);
@@ -53,7 +53,7 @@ internal static partial class Program
         {
             ResetEntry();
             var read = ManagerContracts.LoadDataBytes;
-            ManagerContracts.LoadDataBytes = (path, token) => path == GameDataPaths.ManifestLocation ? read(path, token) : Task.FromResult(Array.Empty<byte>());
+            ManagerContracts.LoadDataBytes = (path, token) => path == DataManager.DefaultManifestLocation ? read(path, token) : Task.FromResult(Array.Empty<byte>());
             var entry = CreateEntry();
             Throws<InvalidOperationException>(() => Complete(WaitForEntryReadyAsync(entry)));
             True(StartupFailed(entry));
@@ -65,122 +65,44 @@ internal static partial class Program
             ResetEntry();
             var read = ManagerContracts.LoadDataBytes;
             var pending = new TaskCompletionSource<byte[]>();
-            ManagerContracts.LoadDataBytes = (path, token) => path == "Data/Luban/tbexample" ? pending.Task : read(path, token);
+            ManagerContracts.LoadDataBytes = (path, token) => path == "Assets/Datas/Luban/tbexample.bytes" ? pending.Task : read(path, token);
             var entry = CreateEntry();
             True(!entry.StartupTask.IsCompleted);
             Task ready = WaitForEntryReadyAsync(entry);
             Complete(entry.ShutdownAsync());
-            pending.SetResult(File.ReadAllBytes(GameDataPaths.DataOutput + "/tbexample.bytes"));
+            pending.SetResult(File.ReadAllBytes("Assets/Datas/Luban/tbexample.bytes"));
             Throws<OperationCanceledException>(() => Complete(ready));
             True(!HotUpdateManager.IsInitialized);
             True(!DataManager.Initialized);
             ResetEntry();
         });
-        Check("YooAsset addresses match the manifest and exclude generated marker/meta files", () =>
-        {
-            var address = new GameDataAddressRule();
-            var filter = new GameDataFilterRule();
-            foreach (string file in Directory.GetFiles(GameDataPaths.DataOutput).Where(f => f.EndsWith(".json") || f.EndsWith(".bytes")))
-            {
-                string path = file.Replace('\\', '/');
-                string location = address.GetAssetAddress(new AddressRuleData
-                {
-                    AssetPath = path
-                });
-                True(filter.IsCollectAsset(new FilterRuleData
-                {
-                    AssetPath = path
-                }));
-                True(location.StartsWith(GameDataPaths.LocationPrefix + "/", StringComparison.Ordinal));
-            }
-
-            Equal(GameDataPaths.ManifestLocation, address.GetAssetAddress(new AddressRuleData
-                {
-                    AssetPath = GameDataPaths.DataOutput + "/manifest.json"
-                }));
-            Equal("Data/Luban/tbexample", address.GetAssetAddress(new AddressRuleData
-                {
-                    AssetPath = GameDataPaths.DataOutput + "/tbexample.bytes"
-                }));
-            True(!filter.IsCollectAsset(new FilterRuleData
-                {
-                    AssetPath = ".novorizon-luban-output"
-                }));
-            True(!filter.IsCollectAsset(new FilterRuleData
-                {
-                    AssetPath = "tbexample.bytes.meta"
-                }));
-            Throws<ArgumentException>(() => address.GetAssetAddress(new AddressRuleData
-                {
-                    AssetPath = "Assets/Elsewhere/table.bytes"
-                }));
-        });
-        Check("automatic collector setup is idempotent and keeps unrelated groups", () =>
-        {
-            var settings = AssetBundleCollectorSettingData.Setting;
-            settings.Packages.Clear();
-            AssetBundleCollectorSettingData.Saves = 0;
-            var package = new AssetBundleCollectorPackage
-            {
-                PackageName = GameDataPaths.PackageName
-            };
-            var unrelated = new AssetBundleCollectorGroup
-            {
-                GroupName = "UserAssets"
-            };
-            package.Groups.Add(unrelated);
-            settings.Packages.Add(package);
-            GameDataSetup.EnsureConfigured();
-            GameDataSetup.EnsureConfigured();
-            Equal(1, AssetBundleCollectorSettingData.Saves);
-            Equal(3, package.Groups.Count);
-            True(package.Groups.Contains(unrelated));
-            var collector = package.Groups.Single(g => g.GroupName == "GameStarterData").Collectors.Single();
-            Equal(ECollectorType.MainAssetCollector, collector.CollectorType);
-            Equal(nameof(GameDataAddressRule), collector.AddressRuleName);
-            Equal(nameof(GameDataFilterRule), collector.FilterRuleName);
-            GameDataSetup.ValidateGenerated();
-        });
-        Check("source edits block stale data until tables are generated", () =>
-        {
-            string extra = GameDataPaths.SourceDirectory + "/verification-input.txt";
-            try
-            {
-                GameDataSetup.ValidateGenerated();
-                File.WriteAllText(extra, "changed input");
-                Throws<InvalidOperationException>(() => GameDataSetup.ValidateGenerated());
-            }
-            finally
-            {
-                File.Delete(extra);
-            }
-
-            GameDataSetup.ValidateGenerated();
-        });
         Check("project Player build packages YooAsset first and blocks failed or wrong-target resources", () =>
         {
             string temp = Path.Combine(Path.GetTempPath(), "game-starter-yoo-" + Guid.NewGuid().ToString("N"));
             AssetBundleBuilderHelper.BuiltinRoot = temp;
+            var packages = AssetBundleCollectorSettingData.Setting.Packages;
+            packages.Clear();
+            packages.Add(new AssetBundleCollectorPackage { PackageName = GameResourceBuild.PackageName });
             Game.Framework.HotUpdate.Editor.GameBuild.PlayerBuilds = 0;
             try
             {
                 BuiltinBuildPipeline.Fail = true;
-                Throws<BuildFailedException>(() => GameDataSetup.BuildNewPlayer());
+                Throws<BuildFailedException>(() => GameResourceBuild.BuildNewPlayer());
                 Equal(0, Game.Framework.HotUpdate.Editor.GameBuild.PlayerBuilds);
                 BuiltinBuildPipeline.Fail = false;
-                GameDataSetup.BuildNewPlayer();
+                GameResourceBuild.BuildNewPlayer();
                 Equal(1, Game.Framework.HotUpdate.Editor.GameBuild.PlayerBuilds);
-                Equal(GameDataPaths.PackageName, BuiltinBuildPipeline.Last.PackageName);
+                Equal(GameResourceBuild.PackageName, BuiltinBuildPipeline.Last.PackageName);
                 Equal(EBuildinFileCopyOption.ClearAndCopyAll, BuiltinBuildPipeline.Last.BuildinFileCopyOption);
-                GameDataSetup.ValidatePlayerResources(BuildTarget.StandaloneLinux64);
-                Throws<BuildFailedException>(() => GameDataSetup.ValidatePlayerResources(BuildTarget.Android));
+                GameResourceBuild.ValidatePlayerResources(BuildTarget.StandaloneLinux64);
+                Throws<BuildFailedException>(() => GameResourceBuild.ValidatePlayerResources(BuildTarget.Android));
                 EditorUserBuildSettings.activeBuildTarget = BuildTarget.Android;
-                GameDataSetup.BuildResources();
-                GameDataSetup.ValidatePlayerResources(BuildTarget.Android);
+                GameResourceBuild.BuildResources();
+                GameResourceBuild.ValidatePlayerResources(BuildTarget.Android);
                 // StreamingAssets now contains Android bundles; an older Linux stamp must not authorize them.
-                Throws<BuildFailedException>(() => GameDataSetup.ValidatePlayerResources(BuildTarget.StandaloneLinux64));
-                File.WriteAllText(Path.Combine(temp, GameDataPaths.PackageName, GameDataPaths.PackageName + ".version"), "replaced outside this builder");
-                Throws<BuildFailedException>(() => GameDataSetup.ValidatePlayerResources(BuildTarget.Android));
+                Throws<BuildFailedException>(() => GameResourceBuild.ValidatePlayerResources(BuildTarget.StandaloneLinux64));
+                File.WriteAllText(Path.Combine(temp, GameResourceBuild.PackageName, GameResourceBuild.PackageName + ".version"), "replaced outside this builder");
+                Throws<BuildFailedException>(() => GameResourceBuild.ValidatePlayerResources(BuildTarget.Android));
             }
             finally
             {

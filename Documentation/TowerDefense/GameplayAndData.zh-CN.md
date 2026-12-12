@@ -35,9 +35,9 @@ stateDiagram-v2
 
 ## 当前领域配置与后续拆表
 
-战斗 schema 对应 8 个 Excel 输入和 `cfg.Tables` 下的 `TbTd...` 表。客户端 schema 定义主题、旅程任务、玩家等级、营地等级和营地任务。加上 Example 共 14 张表。正式关卡读取 Luban 表与对应地图 JSON。 [战斗 schema](../../Config/Luban/Defines/towerdefense.xml) [客户端 schema](../../Config/Luban/Defines/client.xml) [营地配置与存档](../Game/IslandCamp.zh-CN.md)
+战斗 schema 对应 8 个 Excel 输入和 `cfg.Tables` 下的 `TbTd...` 表。客户端 schema 定义主题、旅程任务、玩家等级、营地等级和营地任务。统一配置也包含 Example 和翻译表，共 15 张表。正式关卡读取 Luban 表与对应地图 JSON。 [战斗 schema](../../Data/Luban/Defines/towerdefense.xml) [客户端 schema](../../Data/Luban/Defines/client.xml) [营地配置与存档](../Game/IslandCamp.zh-CN.md)
 
-单路线关卡可在地图 JSON 中用 `routePoints` 保存与底图对齐的关卡坐标。多路线关卡按 Luban 的 `stageId`、`routeId` 和 `sequence` 组合。首末坐标分别对应出生位置和关卡目标。地图 JSON 的 `towerPlacement` 保存建造范围、道路半宽和禁建区域，用于生成塔位。 [关卡配置读取](../../Assets/HotUpdate/TowerDefense/Data/TowerDefenseMapObjectives.cs)
+单路线关卡可在地图 JSON 中用 `routePoints` 保存与底图对齐的关卡坐标。多路线关卡按 Luban 的 `stageId`、`routeId` 和 `sequence` 组合。首末坐标分别对应出生位置和关卡目标。地图 JSON 的 `towerPlacement` 保存建造范围、道路半宽和禁建区域，用于生成塔位。 [关卡配置读取](../../Assets/Scripts/HotGame/TowerDefense/Data/TowerDefenseMapObjectives.cs)
 
 | 已有表 / bean | 主键和关系 | 关键字段 |
 | --- | --- | --- |

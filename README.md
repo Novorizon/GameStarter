@@ -65,11 +65,11 @@ Online 的 `InitializeAsync` 只创建 YooAsset 和 DefaultPackage，远程 Mani
 
 普通 Game 和 HotGame 不默认创建场景管理器；业务需要场景时直接调用 ResourceManager 的加载/卸载入口。UI 保留可取消的 YooAssetUIAssetLoader 接线，由 UI 工厂管理窗口 prefab 引用和实例缓存。退出先关闭窗口并等待引用归还，再关闭资源包。Editor 使用已编译程序集；关闭 HotUpdate 时直接启动普通 Game。职责和验证见[场景与 UI 资源生命周期](Documentation/SceneUIResources.zh-CN.md)。
 
-正式 Player 不包含命令行探针、验收动画、V0～V3 标记或测试专用启动参数，也不会在构建前临时向 `Assets` 注入运行时代码。热更验收使用正常发行配置构建的 IL2CPP 客户端，连接测试服务器与测试 CDN；服务器逐次发布资源或 HotGame DLL，客户端按正常启动流程下载并运行。`GameStarter.Runtime` 中的共享契约和更新步骤必须配套主包基线；已有 IL2CPP 主包必须重建，不能只发布业务 DLL。
+正式 Player 不包含命令行探针、验收动画、V0～V3 标记或测试专用启动参数，也不会在构建前临时向 `Assets` 注入运行时代码。热更验收使用正常发行配置构建的 IL2CPP 客户端，连接测试服务器与测试 CDN；服务器逐次发布资源或 HotGame DLL，客户端按正常启动流程下载并运行。`Game` 中的共享契约和更新步骤必须配套主包基线；已有 IL2CPP 主包必须重建，不能只发布业务 DLL。
 
 ## 海岛营地与塔防
 
-塔防保留在 `Assets/HotUpdate/TowerDefense` 作为可选业务示例，不属于 UnityPackages 通用框架，也不再由 GameStarter 启动入口自动运行。换其他游戏时从普通 Game 或 HotGame 接入自己的业务模块，继续复用资源、UI、数据和网络能力。
+塔防保留在 `Assets/Scripts/HotGame/TowerDefense` 作为可选业务示例，不属于 UnityPackages 通用框架，也不再由 GameStarter 启动入口自动运行。换其他游戏时从普通 Game 或 HotGame 接入自己的业务模块，继续复用资源、UI、数据和网络能力。
 
 首次打开可执行 `Tools → Novorizon → GameStarter → Prepare Startup Font` 同步启动及公共 TMP 字体。打开 `Assets/Scenes/Bootstrap.unity` 并 Play，日志先出现 `PLAYER_PAGE_READY`，出征后出现 `TOWER_DEFENSE_READY forest-diorama-1`。也可用 `Create Prototype Scene` 创建独立场景，它仍通过 AOT GameEntry 进入同一业务流程。
 
@@ -83,10 +83,10 @@ Online 的 `InitializeAsync` 只创建 YooAsset 和 DefaultPackage，远程 Mani
 
 | 内容 | 路径 |
 | --- | --- |
-| Excel 与表定义 | Config/Luban/Data、Config/Luban/Defines |
-| 热更表代码 | Assets/HotUpdate/Generated/Data，Game.Data.Generated 程序集 |
-| YooAsset 数据 | Assets/GameAssets/Data/Luban |
-| 音量/按键设置 | Assets/HotUpdate/GameSettings.cs |
+| 普通表和翻译表的 Excel 与表定义 | Data/Luban/Data、Data/Luban/Defines |
+| 热更表代码 | Assets/Scripts/HotGame/Generated/Data，Game.Data.Generated 程序集 |
+| YooAsset 表数据和清单 | Assets/Datas/Luban |
+| 音量/按键设置 | Assets/Scripts/Game/GameSettings.cs |
 
 生成表关闭 autoReferenced，AOT 不引用 cfg.Tables。表结构可在现有 AOT 能力与程序集拓扑范围内随补丁更新。表已通过 YooAsset 字节加载器接好，不需逐表注册：
 
@@ -97,16 +97,23 @@ GameSettings.SetGroupVolume(AudioGroup.Music, 0.5f);
 await GameSettings.RebindAsync("Move", 0);
 ```
 
-修改表后执行 Tools → Novorizon → GameStarter → Generate Tables，并等 Unity 编译完成。设置在音频/输入初始化后恢复，修改、后台、失焦和退出时保存；自动保存不覆盖无效存档，明确修改设置后才替换。
+在 **Luban → 表工具** 打开表工具。
+
+1. 在「更新配置」中选择操作。登记新表时选 Excel，工具读取 `##var` 和 `##type`，用文件名生成表名和行类型，并优先选择 `id` 或 `key` 作主键。同步字段时选已登记的 Excel，工具按文件路径匹配表。移动或重命名后，选择「更新 Excel 路径」，先选已登记的表，再浏览到新的 Excel。点「查看改动」后点「确认更新」。只改数据行可以直接导出。
+2. `Data/Luban/luban.conf` 同时包含普通表和翻译表，生成的 `cfg.Tables` 中也包含 `TbTranslation`。在「导出」中独立勾选二进制、JSON、C#，点「浏览…」可以更改输出目录。GameStarter 默认把二进制写入 `Assets/Datas/Luban`，把配套 C# 写入 `Assets/Scripts/HotGame/Generated/Data`。
+3. 点「仅校验」或「导出」。二进制导出默认生成预读清单。仅查看数据时选 JSON，游戏仍使用原来的二进制加载流程。导出成功后 Unity 自动刷新并显示脚本编译结果。
+
+用专用子目录存放不同配置和格式的输出。工具在 `Library/LubanEditor` 中记录自己发布的产物，后续导出可清理已删除表的旧产物；上一次导出前留下且未被登记的 C# 和 JSON 需要核对后手动清理。XML 同步支持普通、单行表头。带继承或共享结构的表按原 XML 定义维护。
+
+设置在音频和输入初始化后恢复，修改、后台、失焦和退出时保存。手动修改设置后才替换无效存档。
 
 ## 构建与发行
 
 Tools → Novorizon → GameStarter：
 
-1. Generate Tables：使用 .NET 8 和官方 Luban CLI 生成表。
-2. Build Resources：构建当前平台的 YooAsset 资源。
-3. Build New Player：生成代码资源、构建内置 YooAsset Package 和 IL2CPP Player。
-4. Export Update：编译 HotGame DLL，并构建包含普通资源、DLL 和 AOT 元数据的同一个 YooAsset 更新包。
+- **2. Build Resources** 构建当前平台的 YooAsset 资源。
+- **3. Build New Player** 生成代码资源、构建内置 YooAsset Package 和 IL2CPP Player。
+- **4. Export Update** 编译 HotGame DLL，并构建包含普通资源、DLL 和 AOT 元数据的同一个 YooAsset 更新包。
 
 输出在 `Artifacts/Publish/assets/<app>/<platform>/DefaultPackage/`。先上传 Bundle 与 Manifest，最后替换 YooAsset 版本指针。下载根为 https://15000.top/game-updates/（443），游戏 TCP 为 15000.top:22370，统一配置在 `HotUpdateReleaseConfiguration`。模板不自动连接业务服务器。AOT、契约和程序集拓扑发生不兼容变化时需重建主包。
 

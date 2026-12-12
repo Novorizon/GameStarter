@@ -7,10 +7,6 @@ using Game.Framework;
 
 namespace Game.Framework.Scenes
 {
-    public interface ISceneLoader
-    {
-    }
-
     public sealed class SceneManager : Singleton<SceneManager>, IDisposable
     {
         public bool Initialized
@@ -26,11 +22,6 @@ namespace Game.Framework.Scenes
         }
 
         public override void Initialize()
-        {
-            Initialize(null);
-        }
-
-        public void Initialize(object loader = null)
         {
             Initialized = true;
             ManagerContracts.Calls.Add("scenes");

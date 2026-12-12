@@ -19,8 +19,7 @@ internal static class ManagerModels
         StartupSteps.Clear();
         AssetsReleased = 0;
         DataAcquisitions.Clear();
-        LoadDataBytes = (location, token) => Task.FromResult(System.IO.File.ReadAllBytes(
-            GameDataPaths.AssetRoot + "/" + location + (location.EndsWith("/manifest", StringComparison.Ordinal) ? ".json" : ".bytes")));
+        LoadDataBytes = (location, token) => Task.FromResult(System.IO.File.ReadAllBytes(location));
         Cleanup.Clear();
         UIShutdown = Task.CompletedTask;
         UIRelease = Task.CompletedTask;

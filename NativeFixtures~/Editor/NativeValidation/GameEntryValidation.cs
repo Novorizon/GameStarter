@@ -31,7 +31,6 @@ namespace Game.Editor
         private static bool optionsCaptured;
         private static bool switchesCaptured;
         private static bool originalEnableHotUpdate;
-        private static bool originalEnableHotGame;
         private static bool originalSimulation;
         private static int originalMode;
         private static int entryId;
@@ -104,7 +103,6 @@ namespace Game.Editor
             entryId = entry.GetInstanceID();
             var serialized = new SerializedObject(entry);
             originalEnableHotUpdate = Property(serialized, "enableHotUpdate").boolValue;
-            originalEnableHotGame = Property(serialized, "enableHotGame").boolValue;
             originalSimulation = Property(serialized, "simulateResourcesInEditor").boolValue;
             originalMode = Property(serialized, "resourceMode").intValue;
             switchesCaptured = true;
@@ -120,7 +118,6 @@ namespace Game.Editor
             RequireSameEntry();
             var serialized = new SerializedObject(entry);
             Property(serialized, "enableHotUpdate").boolValue = true;
-            Property(serialized, "enableHotGame").boolValue = true;
             Property(serialized, "simulateResourcesInEditor").boolValue = true;
             Property(serialized, "resourceMode").intValue = (int)Modes[runIndex];
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -410,7 +407,6 @@ namespace Game.Editor
                     }
                     var serialized = new SerializedObject(entry);
                     Property(serialized, "enableHotUpdate").boolValue = originalEnableHotUpdate;
-                    Property(serialized, "enableHotGame").boolValue = originalEnableHotGame;
                     Property(serialized, "simulateResourcesInEditor").boolValue = originalSimulation;
                     Property(serialized, "resourceMode").intValue = originalMode;
                     serialized.ApplyModifiedPropertiesWithoutUndo();

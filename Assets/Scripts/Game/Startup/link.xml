@@ -1,0 +1,14 @@
+<linker>
+  <assembly fullname="Game" preserve="all" />
+  <assembly fullname="Game.HotUpdate" ignoreIfMissing="1">
+    <type fullname="Game.HotUpdate.HotGame" preserve="all" />
+  </assembly>
+  <assembly fullname="Google.Protobuf" preserve="all" />
+  <!-- YooAsset creates its file systems through Activator.CreateInstance. -->
+  <assembly fullname="YooAsset">
+    <type fullname="YooAsset.DefaultBuildinFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultCacheFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultWebServerFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultWebRemoteFileSystem" preserve="all" />
+  </assembly>
+</linker>

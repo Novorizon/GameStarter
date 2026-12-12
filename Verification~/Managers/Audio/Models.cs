@@ -16,7 +16,7 @@ namespace Game.Framework.Audio
 
         private float masterVolume = 1;
         private readonly float[] groups = { 1, 1, 1, 1 };
-        public static float MasterVolume
+        public static float Volume
         {
             get => Instance.masterVolume;
             set => Instance.masterVolume = value;

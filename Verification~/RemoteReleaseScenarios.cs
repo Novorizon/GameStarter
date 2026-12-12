@@ -91,15 +91,6 @@ internal static partial class Program
             True(!references.Contains("Game.Data.Generated") && !references.Contains("Game.HotUpdate") && !references.Contains("Luban.Runtime"));
             Equal("Game.Data.Generated", typeof(cfg.Tables).Assembly.GetName().Name);
         });
-        Check("HTTPS file roots are separated from the game TCP endpoint", () =>
-        {
-            var settings = HotUpdateReleaseConfiguration.CreateHotUpdateSettings();
-            True(settings.remoteBaseUrl.StartsWith("https://15000.top/game-updates/manifests/"));
-            True(string.IsNullOrEmpty(settings.remoteFilesBaseUrl));
-            True(HotUpdateReleaseConfiguration.ResourceUrl("windows-x64", "DefaultPackage").StartsWith("https://15000.top/game-updates/assets/"));
-            Equal(443, new Uri(settings.remoteBaseUrl).Port);
-            Equal(22370, HotUpdateReleaseConfiguration.GameServerPort);
-        });
         Check("volume and binding settings restore after an entry restart", () =>
         {
             ResetEntry();
@@ -109,7 +100,7 @@ internal static partial class Program
             Complete(GameSettings.RebindAsync("Move", 0));
             Complete(entry.ShutdownAsync());
             var next = CreateEntry();
-            Equal(.4f, AudioManager.MasterVolume);
+            Equal(.4f, AudioManager.Volume);
             Equal(.25f, AudioManager.GetGroupVolume(AudioGroup.Music));
             Equal("test-binding", InputManager.SaveBindingOverrides());
             Complete(next.ShutdownAsync());
@@ -119,10 +110,10 @@ internal static partial class Program
         {
             ResetEntry();
             var entry = CreateEntry();
-            AudioManager.MasterVolume = .6f;
+            AudioManager.Volume = .6f;
             UnityEngine.Object.Invoke(entry, "OnApplicationPause", true);
             Equal(.6f, LocalStorage.LoadJson<GamePreferences>("user-settings.json").master);
-            AudioManager.MasterVolume = .8f;
+            AudioManager.Volume = .8f;
             UnityEngine.Object.Invoke(entry, "OnApplicationFocus", false);
             Equal(.8f, LocalStorage.LoadJson<GamePreferences>("user-settings.json").master);
             ResetEntry();
@@ -131,7 +122,7 @@ internal static partial class Program
         {
             ResetEntry();
             var entry = CreateEntry();
-            AudioManager.MasterVolume = .63f;
+            AudioManager.Volume = .63f;
             UnityEngine.Object.Invoke(entry, "OnApplicationQuit");
             var saved = JsonUtility.FromJson<GamePreferences>(LocalStorage.Files["user-settings.json"]);
             Equal(.63f, saved.master);
@@ -175,7 +166,7 @@ internal static partial class Program
                 {
                     appId = Application.identifier,
                     platform = "windows-x64",
-                    channel = HotUpdateReleaseConfiguration.Channel,
+                    channel = "development",
                     baselineId = "native-baseline",
                     version = 2,
                     assemblies = new[]

@@ -18,7 +18,7 @@
 
 ## 资源与接线
 
-- 运行时组件在 `Assets/HotUpdate/Vfx/ForestOutpostVfx.cs`。战场资源所有者加载 `Assets/GameAssets/TowerDefense/Vfx/ForestOutpost/Combat/ForestOutpostCombat.mat`，创建一个 `ForestOutpostVfx`，调用 `Initialize(camera, combatMaterial)`。图集和 Shader 随材质依赖加载。
+- 运行时组件在 `Assets/Scripts/HotGame/Vfx/ForestOutpostVfx.cs`。战场资源所有者加载 `Assets/Arts/TowerDefense/Vfx/ForestOutpost/Combat/ForestOutpostCombat.mat`，创建一个 `ForestOutpostVfx`，调用 `Initialize(camera, combatMaterial)`。图集和 Shader 随材质依赖加载。
 - 组件用一张 512×512 无 mipmap 图集和一个动态 Mesh 合批绘制，火核、光带与烟尘可在同一材质中按顶点设置发光强度。每场最多同时保留 48 发、16 个独立基地受击或击败效果。战场退出或重开时调用 `Clear()`，销毁特效组件后归还材质资源引用。手动暂停时设置 `Paused`，恢复后继续播放。
 - 接线方在每次伤害结算时保留塔型、目标世界坐标、脚点和是否致死。原型每帧可能推进多个 tick，`ShotSequence` 与 `LastTargetId` 只有最终快照。完整表现应逐条消费射击记录，并从真实基地扣血记录单独触发受击。
 - 从炮台 `Muzzle` 取世界坐标。敌人挂 `HitPoint` 在胸前，`Root` 在脚底，再为纯表现模型提供独立子节点 `HitReaction`。移动、生命条和碰撞体留在各自原有节点。受击组件会暂时改写 `HitReaction` 的局部位姿，并在动画结束、清场或禁用时复原。

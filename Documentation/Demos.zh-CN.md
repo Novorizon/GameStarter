@@ -4,9 +4,10 @@ GameStarter 的主示例位于 `Assets/Scenes/Bootstrap.unity`。GameEntry 根�
 
 | 内容 | 代码/操作 | 预期 |
 | --- | --- | --- |
+| 网络 | [Network Loopback](../Packages/com.novorizon.framework/Samples~/Network/README.md) · [接入指南与流程图](../Packages/com.novorizon.framework/Documentation~/Network/README.md) | 从 Package Manager 导入后单独打开 `NetworkLoopback.unity`，演示回显、推送和重连 |
 | 输入 | Assets/Resources/InputActions.inputactions | Gameplay Map 的 Move/Confirm；重绑定由 GameSettings 保存 |
-| Luban | Config/Luban、Assets/HotUpdate/Generated/Data、Assets/GameAssets/Data/Luban | YooAsset 读取真实 bytes，日志出现 LUBAN_EXAMPLE |
-| 设置 | Assets/HotUpdate/GameSettings.cs | 音量与绑定跨启动恢复，失焦/后台/退出保存 |
+| Luban | Data/Luban、Assets/Scripts/HotGame/Generated/Data、Assets/Datas/Luban | YooAsset 读取真实 bytes，日志出现 LUBAN_EXAMPLE |
+| 设置 | Assets/Scripts/Game/GameSettings.cs | 音量与绑定跨启动恢复，失焦/后台/退出保存 |
 | 资源与热更 | `GameEntry` 启动主包 `HotUpdateManager`，由它先调用 YooAsset，再按配置启动 Game 或 HotGame | 先准备同一个 YooAsset Package；远端失败时尝试内置资源 |
 | 启动进度 | StartupScreen、StartupMessage、DownloadProgress | 无下载显示启动步骤；有下载显示字节进度，准备完成且业务就绪后退出启动展示 |
 | 业务接入 | `Game.InitializeAsync` 直接启动业务，`HotGame` 只作为 HybridCLR 入口 | 不使用继承基类；公共 Manager 由 `Game` 初始化/释放，资源与热更生命周期由 GameEntry 收尾 |

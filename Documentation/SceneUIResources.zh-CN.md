@@ -14,7 +14,7 @@ GameStarter 的 GameEntry 和 HotGame 之前只初始化/释放场景管理器�
 
 ## UI 选择
 
-`UIManager → UIInstanceFactory → ICancellableUIAssetLoader → ResourceManager.LoadAssetAsync<GameObject>`。工厂持有 prefab、实例及缓存记录，ResourceManager 持有每次加载的 AssetHandle；两次返回同一个 Unity 对象仍是两份引用。
+`UIManager → UIFactory → ICancellableUIAssetLoader → ResourceManager.LoadAssetAsync<GameObject>`。工厂持有 prefab、实例及缓存记录，ResourceManager 持有每次加载的 AssetHandle；两次返回同一个 Unity 对象仍是两份引用。
 
 | 方案 | 本工程的实际代价与结论 |
 | --- | --- |
@@ -32,7 +32,7 @@ Unity 没有规定所有游戏必须使用一种 UI Manager。按资源使用者
 
 ## 退出修复
 
-此前 `UIManager.Release()` 只请求 Destroy，随后资源包就立即清理，可能早于 prefab 引用归还。现在普通 Game 在 Release 前捕获 UI 实例；HotGame 则由 HotUpdateManager 在调用 IGame.Shutdown 前捕获。同步关闭 Manager 后，等待该 UI 实例已有的 `ShutdownAsync()`，最后等待 `ResourceManager.ShutdownAsync()`。
+`HotUpdateManager` 先等待 `UIManager.ShutdownAsync()` 归还 UI 资源，再调用 `HotGame.Shutdown()` 关闭游戏模块，随后释放 UI 实例并关闭 `ResourceManager`。
 
 UIManager 的 ShutdownAsync 不调用 ThrowIfUnavailable，Release 后仍能返回未完成的工厂关闭任务；工厂等到 pendingOpens、pendingLateLoads、pendingDestructions 和实例记录全部清空才完成。入口和热更管理器都保存关闭 Task，重复 ShutdownAsync 返回同一个任务；同步 Dispose 触发清理，可控退出等待任务。退出异常在保存的任务内部记录，无 async void、阻塞等待或固定帧延时。
 

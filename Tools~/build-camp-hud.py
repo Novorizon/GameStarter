@@ -240,7 +240,7 @@ def main():
                                                  "bench", "farm", "well", "chicken", "sheep", "woodshed")]
     for index, sprite in enumerate(plates + icons + tabs + buildings):
         atlas.paste(sprite, ((index % 8) * CELL, (index // 8) * CELL))
-    atlas.save(shared["ROOT"] / "Assets/GameAssets/Common/UI/CampHud.png", optimize=True)
+    atlas.save(shared["ROOT"] / "Assets/Arts/Common/UI/CampHud.png", optimize=True)
 
 
 if __name__ == "__main__":

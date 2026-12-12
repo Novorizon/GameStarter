@@ -1,6 +1,6 @@
-# 剧情包接入规划
+# 剧情接入规划
 
-已按用户授权升级至 [UnityPackages PR #24](https://github.com/Novorizon/UnityPackages/pull/24)、`v0.1.0-preview.35` 固定提交 `5bf37118c412ce6f188340fe75661e54c0d91515`，接口见 [Story README](https://github.com/Novorizon/UnityPackages/blob/5bf37118c412ce6f188340fe75661e54c0d91515/Packages/com.novorizon.story/README.md)。海岛首次抵达使用 SDK StoryPlayer、项目 CampArrivalView 与 YooAsset 中的三段故事 JSON；当前 TMP 呈现支持继续/跳过，取消和失败不会完成抵达标记。后续接入规划如下。
+海岛首次抵达使用项目内的 [StoryPlayer](../../Assets/Scripts/Framework/Story/Core/StoryPlayer.cs)、`CampArrivalView` 与 YooAsset 中的三段故事 JSON。当前 TMP 呈现支持继续和跳过，取消和失败不会完成抵达标记。Story 和本地化的运行时代码在 `Game`，编辑器工具在 `Game.Editor`。
 
 ## 可用于当前游戏的内容
 
@@ -12,7 +12,7 @@
 | 精英或章节介绍 | 备战阶段或清波安全边界 | 单人阻塞对白暂停领域；非阻塞短提示不覆盖选卡窗口 |
 | 战后对话 | 战斗终态后、结算展示流程中 | 叙事完成不等于服务器已经发奖；结果与正式奖励分别处理 |
 
-Say、Choice、背景/立绘、语音、视频、等待、Command、稳定节点/内容版本、取消/跳过/失败结果已由包提供。首批只需要 TMP 对白、头像/立绘和简单分支；不必为此增加 Timeline、复杂条件语言或新的剧情单例。
+Story 支持 Say、Choice、背景/立绘、语音、视频、等待、Command、稳定节点/内容版本、取消/跳过/失败结果。首批只需要 TMP 对白、头像/立绘和简单分支。
 
 ## 模块与 API 边界
 

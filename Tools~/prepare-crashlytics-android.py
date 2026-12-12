@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ANALYTICS = b"com.google.firebase:firebase-analytics:"
 ANALYTICS_ENTRY = re.compile(
     rb'(?m)^[ \t]*<androidPackage spec="com\.google\.firebase:firebase-analytics:24\.0\.0"'
-    rb'(?:[ \t]*/>|>\s*</androidPackage>)[ \t]*\r?\n'
+    rb'(?:[ \t]*/>|>\s*</androidPackage>)[ \t]*\r*\n'
 )
 
 
@@ -18,12 +18,13 @@ def main():
     project = parser.parse_args().project.resolve()
 
     products = {"app": "AppDependencies.xml", "crashlytics": "CrashlyticsDependencies.xml"}
+    plugins = {name: project / "Assets/Plugins/Firebase/Editor" / file for name, file in products.items()}
     assets = {name: project / "Assets/Firebase/Editor" / file for name, file in products.items()}
     embedded = {
         name: project / "Packages" / f"com.google.firebase.{name}" / "Firebase/Editor" / file
         for name, file in products.items()
     }
-    installations = [layout for layout in (assets, embedded) if any(path.exists() for path in layout.values())]
+    installations = [layout for layout in (plugins, assets, embedded) if any(path.exists() for path in layout.values())]
     if len(installations) != 1 or not all(path.is_file() for path in installations[0].values()):
         parser.error("Install Firebase App and Crashlytics using a single Assets or embedded UPM layout.")
 

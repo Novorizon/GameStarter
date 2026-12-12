@@ -23,7 +23,7 @@ flowchart LR
 | Presentation | 鼠标/触控、对象池、插值、特效、相机、UI Presenter | 改实体血量或金币、决定卡牌抽取、通过动画事件偷偷结算伤害 |
 | Infrastructure | Luban 适配、YooAsset、网络协议、持久化、时钟接口 | 依赖具体窗口实例、把整个战斗写成 SDK Manager |
 
-`Game.StartGameAsync` 在 Luban 表加载完成后调用 `ClientFlow`，由它打开玩家页面、进入塔防和返回营地；`HotGame` 只作为 HybridCLR 入口。AOT `GameEntry` 决定直接启动普通 `Game`，或先由 `HotUpdateManager` 更新资源和代码。一次战斗由一个明确的 owner 创建、驱动和 Dispose；应用退出时先结束业务和取消任务，再走现有集中 Manager Release。
+`GameEntry` 准备资源，再由 `HotUpdateManager` 启动 `HotGame`。`HotGame` 负责游戏模块初始化。玩家页面、塔防和营地之间的业务流程由 `ClientFlow` 负责。一次战斗由一个明确的 owner 创建、驱动和 Dispose；应用退出时先结束业务和取消任务，再走现有集中 Manager Release。
 
 当前领域入口为 `FightSession(FightConfiguration, uint seed)`；命令为 `StartNextWave`、`BuildTower(slotId,towerTypeId)`、`UpgradeTower(instanceId)`、`ChooseCard(index)` 和 `SetPaused`，返回值表明是否被当前规则接受。`Step(ticks)` 推进模拟，`Phase/Gold/BaseHp/WaveIndex`、塔/怪状态和候选卡供表现读取。配置加载层负责把 `cfg.Tables` 转成领域配置，领域不直接依赖生成表类型。
 
@@ -41,9 +41,9 @@ flowchart LR
 
 提供的实际服务器已完成源码核对，当前公网/域名与 VPN 观察、部署检查命令、已有消息和增改清单见[GameServer 接入核对](../Game/ServerIntegration.zh-CN.md)。该报告区分网站、TCP、加密、鉴权和业务；本轮没有把端口探测当作登录成功。
 
-目前 `NetworkManager` 提供 TCP 会话、可配置鉴权回调、心跳、请求超时、取消、重连、Protobuf 请求/订阅和 Unity 主线程派发。`Initialize()` 只初始化，不会连接服务器，也不会自动登录。必须显式等待 `ConnectAsync()`；“TCP Connected”不等于“账号鉴权成功”。
+目前 `NetworkManager` 提供 TCP 会话、心跳、请求超时、取消、Protobuf 请求和订阅，以及 Unity 主线程派发。`Initialize(config)` 完成配置后，业务用 `ConnectAsync()` 尝试一次连接，根据返回值决定下一步。
 
-`Initialize(authenticate)` 的鉴权回调必须在首次初始化前配置；已有 `HotGame` 在发现 `Resources/NetworkSettings` 时可能先调用无参 `Initialize()`，正式登录接线需要由账号业务协调首次初始化。鉴权回调使用其 `AuthenticationContext.RequestAsync`，不能在 Authenticate 内等待仅限 Connected 的普通业务调用。
+`HotGame` 初始化网络，并在 `NetworkHandlers.Register()` 中统一注册全局推送。历史示例 `ClientFlow` 通过 `NetworkManager.ConnectAsync` 连接，通过 `NetworkManager.RequestAsync` 发送登录请求。登录成功后查询玩家进度，心跳由 `NetworkManager` 发送。
 
 客户端 SDK 不包含服务器实现、账号渠道协议、刷新令牌或结算处理器。`RequestAsync<T>` 使用 Protobuf `IMessage`；正式接入必须由前后端共同确定 `.proto`、消息 ID、错误码和版本。现有 `15000.top:22370` 是游戏 TCP 配置，资源更新的 HTTPS 443 是另一条链路，不能向静态下载目录发送登录请求。
 

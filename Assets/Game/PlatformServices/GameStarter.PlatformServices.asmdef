@@ -1,9 +1,0 @@
-{
-  "name": "GameStarter.PlatformServices",
-  "rootNamespace": "Game.PlatformServices",
-  "references": [
-    "Game.Framework.Firebase.App",
-    "Game.Framework.Firebase.Crashlytics"
-  ],
-  "autoReferenced": false
-}

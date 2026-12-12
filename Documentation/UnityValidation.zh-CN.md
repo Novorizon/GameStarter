@@ -10,7 +10,7 @@
 | 包仓库 | https://github.com/Novorizon/UnityPackages，`v0.1.0-preview.35`；manifest 固定提交 `5bf37118c412ce6f188340fe75661e54c0d91515` |
 | Editor | Unity 2022.3.62f1，或先明确记录使用的兼容版本 |
 | 场景 | Assets/Scenes/Bootstrap.unity |
-| 运行入口 | `GameEntry` 按 `enableHotUpdate` 选择普通启动或 HotUpdate；普通 `Game` 初始化业务，代码热更时由 `HotGame` 进入同一业务 |
+| 运行入口 | `GameEntry` 按 `enableHotUpdate` 选择资源准备方式。资源就绪后，`HotGame` 统一初始化游戏模块 |
 | 验证输出 | Artifacts/NativeValidation，完整 Unity 日志和 JSON；测试另保留 XML |
 
 ```sh
@@ -23,7 +23,7 @@ git rev-parse HEAD
 
 环境需要已授权 Unity、Git、Python 3。重新生成 Luban 表还需要 .NET 8 SDK。Editor 必须能访问 GitHub 与 UPM 服务；不把许可证、签名私钥或访问令牌提交到仓库。
 
-显式验收使用独立工作副本，并在调用脚本前关闭该副本的 Unity。PowerShell 和 Bash 入口会将 `NativeFixtures~/Editor/NativeValidation` 内的验收源码和 `DemoConfiguration` 夹具一起暂存到 `Assets/Game/Editor`，等 Unity 退出后清理。.NET 领域验证直接引用同一份夹具。
+显式验收使用独立工作副本，并在调用脚本前关闭该副本的 Unity。PowerShell 和 Bash 入口会将 `NativeFixtures~/Editor/NativeValidation` 内的验收源码和 `DemoConfiguration` 夹具一起暂存到 `Assets/Scripts/Editor`，等 Unity 退出后清理。.NET 领域验证直接引用同一份夹具。
 
 ## 1. 导入并编译全部示例
 
@@ -59,7 +59,7 @@ bash Tools~/unity-validate.sh editor
 
 Windows 使用 native-validate.ps1 的 Editor 阶段。该阶段由 Editor 验收程序集轮询启动状态，得到 Ready 或失败后退出。检查 editor.json 和日志中的 LUBAN_EXAMPLE、GAME_READY、GAME_STARTER_READY。
 
-Bootstrap 使用已提交的 Luban 生成物与 YooAsset 模拟模式，不需要连接游戏服务器或下载站。默认没有公钥时不启用远程 DLL 下载。常规表生成使用 Unity 菜单 `Tools/Novorizon/GameStarter/1. Generate Tables`。
+Bootstrap 使用项目已有的 Luban 生成物与 YooAsset 模拟模式。默认没有公钥时不启用远程 DLL 下载。
 
 可交互 Demo 的入口和前置条件见 [Demo 索引](Demos.zh-CN.md)。Framework/UI 可以创建独立演示场景；资源和 GPU 示例需要匹配的采集/烘焙资源。批处理 C# 编译不作为界面、输入、音频和渲染通过的证明。
 
@@ -97,7 +97,7 @@ rm -f Artifacts/NativeValidation/gpu.xml
 .\Tools~\native-validate.ps1 -UnityEditor $unity -Phase Player
 ```
 
-Windows 本地源码包使用 PowerShell 的 `LocalSource` 阶段，输出到 `Builds/LocalSource`。构建用临时场景副本同时关闭 **Enable Hot Update** 和 **Enable Hot Game**，并将 **Resource Mode** 设为 **Offline**。
+Windows 本地源码包使用 PowerShell 的 `LocalSource` 阶段，输出到 `Builds/LocalSource`。构建用临时场景副本关闭 **Enable Hot Update**，并将 **Resource Mode** 设为 **Offline**。本地源码包直接启动随 Player 编译的 `HotGame`。
 
 `Player` 自动构建资源、准备公钥和基线、安装匹配的 HybridCLR 原生运行时，再构建正式 Player。构建完成后保持客户端不变，由测试服务器依次切换发布内容：资源更新、HotGame DLL 更新、资源与 DLL 同时更新。每次关闭并重新启动同一个客户端，观察正常下载进度和实际游戏内容变化；不得依靠测试弹窗、验收动画或专用日志暗号判断通过。
 

@@ -46,7 +46,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   enableHotUpdate: 1
-  enableHotGame: 1
   resourceMode: 1
   simulateResourcesInEditor: 1
   resourceCdnUrl: https://15000.top/game-updates/assets/com.Novorizon.GameStarter/windows-x64/DefaultPackage/

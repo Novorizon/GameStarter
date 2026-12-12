@@ -4,6 +4,7 @@
     <ProjectReference Include="../../Unity/Unity.csproj" />
     <ProjectReference Include="../../Core/Core.csproj" />
     <ProjectReference Include="../../LubanRuntime/LubanRuntime.csproj" />
-    <Compile Include="$(DataPackageRoot)/Runtime/*.cs" />
+    <ProjectReference Include="../Resources/Resources.csproj" />
+    <Compile Include="../../../Assets/Scripts/Framework/Data/*.cs" />
   </ItemGroup>
 </Project>

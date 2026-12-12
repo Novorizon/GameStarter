@@ -56,7 +56,7 @@ internal static partial class Program
         Check("ordinary manager failure prevents game readiness", HotEntryFailure);
         Check("stopped hot entry cannot initialize or report readiness", HotEntryStopped);
         Check("startup stays pending until hot initialization finishes", EntryWaitsForHot);
-        Check("GameEntry can select the compiled game module path", EntryHotDisabled);
+        Check("GameEntry starts HotGame with packaged resources when remote updates are disabled", EntryWithoutRemoteUpdate);
         Check("GameEntry exit cancels hot startup before releasing services", EntryHotCancellation);
         Check("hot initialization failure fails GameEntry", EntryHotFailure);
         Check("central entry shutdown precedes editor reset and fresh scene startup", EntryAutomaticReset);
@@ -200,12 +200,12 @@ internal static partial class Program
         ResetEntry();
     }
 
-    private static GameEntry CreateEntry(bool enableHotGame = true, ResourceMode resourceMode = ResourceMode.Online, string resourceCdnUrl = null)
+    private static GameEntry CreateEntry(bool enableHotUpdate = true, ResourceMode resourceMode = ResourceMode.Online, string resourceCdnUrl = null)
     {
         var go = new GameObject { activeInHierarchy = false };
         var entry = go.AddComponent<GameEntry>();
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        typeof(GameEntry).GetField("enableHotGame", flags).SetValue(entry, enableHotGame);
+        typeof(GameEntry).GetField("enableHotUpdate", flags).SetValue(entry, enableHotUpdate);
         typeof(GameEntry).GetField("resourceMode", flags).SetValue(entry, resourceMode);
         typeof(GameEntry).GetField("simulateResourcesInEditor", flags).SetValue(entry, false);
         typeof(GameEntry).GetField("resourceCdnUrl", flags).SetValue(entry, resourceCdnUrl);
@@ -362,7 +362,8 @@ internal static partial class Program
         True(ReferenceEquals(asset, input.Source));
         Equal("Gameplay", input.InitialMap);
         Equal("示例配置", Game.Framework.Data.DataManager.Get<cfg.Tables>().TbExample.Get(1).Name);
-        True(ManagerContracts.DataAcquisitions.Contains("Data/Luban/tbtdstage") && ManagerContracts.DataAcquisitions.Contains("Data/Luban/tbtdcard"));
+        True(ManagerContracts.DataAcquisitions.Contains("Assets/Datas/Luban/tbtdstage.bytes")
+            && ManagerContracts.DataAcquisitions.Contains("Assets/Datas/Luban/tbtdcard.bytes"));
         Equal(15, ManagerContracts.DataAcquisitions.Count);
         Equal(15, ManagerContracts.AssetsReleased);
         Complete(entry.ShutdownAsync());
@@ -489,7 +490,7 @@ internal static partial class Program
     {
         Equal("Game.HotUpdate", typeof(Game.HotUpdate.HotGame).Assembly.GetName().Name);
         Equal("Game.HotUpdate", typeof(Game.HotUpdate.Game).Assembly.GetName().Name);
-        Equal("GameStarter.Runtime", typeof(GameEntry).Assembly.GetName().Name);
+        Equal("Game", typeof(GameEntry).Assembly.GetName().Name);
         True(!typeof(GameEntry).Assembly.GetReferencedAssemblies().Any(a => a.Name == "Game.HotUpdate"));
         True(typeof(Game.Framework.HotUpdate.IGame).IsAssignableFrom(typeof(Game.HotUpdate.HotGame)));
         True(typeof(Game.Framework.HotUpdate.IGame).IsAssignableFrom(typeof(Game.HotUpdate.Game)));
@@ -582,13 +583,13 @@ internal static partial class Program
         ResetEntry();
     }
 
-    private static void EntryHotDisabled()
+    private static void EntryWithoutRemoteUpdate()
     {
         ResetEntry();
-        var entry = CreateEntry(enableHotGame: false);
+        var entry = CreateEntry(enableHotUpdate: false);
         True(StartupReady(entry));
         Equal("start", string.Join(",", ManagerContracts.HotCalls));
-        Equal("hot-configure,resources-initialize,content-prepare,hot-start,hot-game", string.Join(",", ManagerContracts.StartupSteps));
+        Equal("hot-configure,resources-initialize,hot-start,hot-game", string.Join(",", ManagerContracts.StartupSteps));
         ResetEntry();
     }
 
@@ -754,7 +755,7 @@ internal static partial class Program
     private static void IndependentStartupProgress()
     {
         ResetEntry();
-        var first = CreateEntry(enableHotGame: false, resourceCdnUrl: "https://resources.test");
+        var first = CreateEntry(resourceCdnUrl: "https://resources.test");
         Complete(WaitForEntryReadyAsync(first));
         var progress = Game.Resource.ResourceManager.LastRemoteDownloadSetting.Progress;
         string readyMessage = HotUpdateManager.StartupMessage;
@@ -766,7 +767,7 @@ internal static partial class Program
         Equal(totalCount, HotUpdateManager.DownloadProgress.TotalCount);
         Complete(first.ShutdownAsync());
         progress.Report(new Game.Resource.ResourceDownloadProgress(9, 4, 200, 70));
-        var next = CreateEntry(enableHotGame: false, resourceCdnUrl: "https://resources.test");
+        var next = CreateEntry(resourceCdnUrl: "https://resources.test");
         Complete(WaitForEntryReadyAsync(next));
         FlushModelCallbacks();
         True(StartupReady(next));
@@ -795,10 +796,10 @@ internal static partial class Program
     private static void CatalogOrder()
     {
         var c = ModuleInstaller.ReadCatalog();
-        var plan = c.Plan(new[] { "com.novorizon.framework.hybridclr", "com.novorizon.framework.ui" });
+        var plan = c.Plan(new[] { "com.novorizon.framework.ui" });
         Equal("com.novorizon.framework", plan[0].id);
-        True(Array.FindIndex(plan, m => m.id == "com.code-philosophy.hybridclr") < Array.FindIndex(plan, m => m.id == "com.novorizon.framework.hybridclr"));
-        Equal(4, plan.Length);
+        Equal("com.novorizon.framework.ui", plan[1].id);
+        Equal(2, plan.Length);
         True(c.Plan(new[] { "com.novorizon.ability" }).All(m => !m.id.Contains("ecs")));
     }
 

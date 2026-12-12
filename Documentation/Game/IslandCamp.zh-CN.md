@@ -163,7 +163,7 @@ GameEntry 的初始化顺序不增加营地业务；HotGame 仍装配通用系�
 
 当前共 14 张 Luban 表。营地使用 CampLevel 的累计胜利门槛与补给，以及 CampTask 的目标与奖励。建筑位置定义在营地表现层。ClientTheme 配置海岛地图地址。
 
-`Assets/GameAssets/Camp/Art/Island.png` 是潮汐营地局部底图，YooAsset 地址 `Camp/Art/Island`、标签 maps。抵达序章 `Camp/Story/Arrival` 和哨站消息 `Camp/Story/Outpost` 都是标签为 story 的 JSON 资源。`Tools~/build-camp-hud.py` 生成 `Common/UI/CampHud` 的九宫格面板、圆角进度条、按钮和图标。营地沿用战斗 HUD 的中粗与粗字重。
+`Assets/Arts/Camp/Art/Island.png` 是潮汐营地局部底图，YooAsset 地址 `Camp/Art/Island`、标签 maps。抵达序章 `Camp/Story/Arrival` 和哨站消息 `Camp/Story/Outpost` 都是标签为 story 的 JSON 资源。`Tools~/build-camp-hud.py` 生成 `Common/UI/CampHud` 的九宫格面板、圆角进度条、按钮和图标。营地沿用战斗 HUD 的中粗与粗字重。
 
 剧情使用 SDK StoryPlayer 与项目的 TMP 呈现器。完成对白或主动跳过后保存对应状态。剧情或保存失败后，可在大厅重试同一段。抵达补给在营地任务中单独领取。
 

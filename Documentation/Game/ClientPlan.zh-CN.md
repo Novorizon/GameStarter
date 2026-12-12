@@ -6,8 +6,8 @@
 
 | 模块 | 所在层 | 对外职责 |
 | --- | --- | --- |
-| StartupScreen | AOT GameStarter.Runtime | 初始化前即可显示启动界面；直接读取 HotUpdateManager 的实际启动/下载进度并展示失败 |
-| StartupArtwork | AOT GameStarter.Runtime | 缓存已验证资源中的背景和布局，供主程序与 HotGame 共同使用 |
+| StartupScreen | AOT Game | 初始化前即可显示启动界面；直接读取 HotUpdateManager 的实际启动/下载进度并展示失败 |
+| StartupArtwork | AOT Game | 缓存已验证资源中的背景和布局，供主程序与 HotGame 共同使用 |
 | GameEntry | AOT 入口 | 创建启动展示、初始化资源/热更 Manager、启动热更；退出时取消并释放 |
 | Game.HotUpdateManager | 主包热更入口 | 直接准备独立资源，或启动 SDK 签名代码更新流程 |
 | ClientFlow | 热更业务协调 | 打开营地大厅、进入塔防、返回营地；管理本次客户端 UI/资源所有权 |

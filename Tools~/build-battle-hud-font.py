@@ -15,11 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def battle_characters():
     characters = set(chr(code) for code in range(32, 256))
-    scripts = ROOT / "Assets/HotUpdate/TowerDefense/Presentation"
+    scripts = ROOT / "Assets/Scripts/HotGame/TowerDefense/Presentation"
     for source in scripts.glob("*.cs"):
         characters.update(source.read_text(encoding="utf-8-sig"))
 
-    data = ROOT / "Config/Luban/Data"
+    data = ROOT / "Data/Luban/Data"
     for name in ("tdtower", "tdenemy", "tdcard", "tdstage"):
         with ZipFile(data / (name + ".xlsx")) as workbook:
             for xml in workbook.namelist():
@@ -50,7 +50,7 @@ def write_weight(source, text, style, weight):
                 record.string = names[record.nameID].encode(record.getEncoding())
         for name_id, value in names.items():
             font["name"].setName(value, name_id, 3, 1, 0x0409)
-        output = ROOT / f"Assets/GameAssets/Common/Fonts/BattleHud{style}.ttf"
+        output = ROOT / f"Assets/Arts/Common/Fonts/BattleHud{style}.ttf"
         font.save(output)
         print(f"{output.name}: weight {font['OS/2'].usWeightClass}, {len(font.getBestCmap())} characters")
 

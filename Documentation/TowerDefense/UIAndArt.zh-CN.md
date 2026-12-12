@@ -19,7 +19,7 @@
 
 当前 `TowerDefensePrototypeView` 使用业务模块拥有的 Canvas。状态在左上，系统操作在右上，塔卡在右侧滚动列表中，选中塔后才显示底部详情。它会共享项目已有 EventSystem，必要时创建自有输入系统。Dispose 清理自有对象和相机。正式 Prefab 制作后，可把窗口迁到现有 `UIManager.Pages/Popups/Panels`，保留 Presenter 与领域命令接口。
 
-现有 UI 框架的 `OpenToken/Track` 用于一次窗口打开期间的任务与订阅，`DestroyToken/TrackUntilDestroyed` 用于整个视图实例。页面关闭要退订、取消迟到请求；Prefab 的 YooAsset 引用由现有 `YooAssetUIAssetLoader` 随原生实例销毁归还。每次加载对应一次 `ResourceManager.Release(asset)`，不会按地址释放其他窗口仍使用的资源。
+现有 UI 框架的 `OpenToken` 用于一次窗口打开期间的异步任务，页面用 `Subscriber` 保存 `EventManager` 的订阅，在 `OnClose` 统一退订。`DestroyToken` 在视图销毁时取消。Prefab 的 YooAsset 引用由现有 `YooAssetUIAssetLoader` 随原生实例销毁归还。每次加载对应一次 `ResourceManager.Release(asset)`。
 
 ## 战斗布局
 

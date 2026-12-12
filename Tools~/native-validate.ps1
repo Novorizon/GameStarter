@@ -17,7 +17,7 @@ function Assert-ValidationCheckoutClosed {
 function Invoke-WithValidationEditor([scriptblock]$action) {
     Assert-ValidationCheckoutClosed
     $source = Join-Path $project "NativeFixtures~/Editor/NativeValidation"
-    $destination = Join-Path $project "Assets/Game/Editor/NativeValidation"
+    $destination = Join-Path $project "Assets/Scripts/Editor/NativeValidation"
     if ((Test-Path -LiteralPath $destination) -or (Test-Path -LiteralPath ($destination + ".meta"))) {
         throw "Validation Editor assets already exist: $destination. Check the validation checkout before retrying."
     }

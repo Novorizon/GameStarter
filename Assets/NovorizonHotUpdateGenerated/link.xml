@@ -6,29 +6,15 @@
     <type fullname="ECS.World" preserve="all" />
     <type fullname="ECS.WorldManager" preserve="all" />
   </assembly>
-  <assembly fullname="Game.Framework.Audio">
-    <type fullname="Game.Framework.Audio.AudioGroup" preserve="all" />
-    <type fullname="Game.Framework.Audio.AudioManager" preserve="all" />
-  </assembly>
   <assembly fullname="Game.Framework.Core">
     <type fullname="Game.Framework.Event.EventManager" preserve="all" />
     <type fullname="Game.Framework.Singleton`1" preserve="all" />
     <type fullname="Game.Framework.Timing.TimerManager" preserve="all" />
-  </assembly>
-  <assembly fullname="Game.Framework.Data">
-    <type fullname="Game.Framework.Data.DataManager" preserve="all" />
-  </assembly>
-  <assembly fullname="Game.Framework.HotUpdate">
-    <type fullname="Game.Framework.HotUpdate.IGame" preserve="all" />
-    <type fullname="Game.Framework.HotUpdate.IGameApplicationEvents" preserve="all" />
-    <type fullname="Game.Framework.HotUpdate.IGameHost" preserve="all" />
-  </assembly>
-  <assembly fullname="Game.Framework.Input">
-    <type fullname="Game.Framework.Input.InputManager" preserve="all" />
+    <type fullname="Game.Framework.MonoSingleton`1" preserve="all" />
+    <type fullname="Game.Framework.Storage.LocalStorage" preserve="all" />
   </assembly>
   <assembly fullname="Game.Framework.Network">
     <type fullname="Game.Framework.Network.ConnectionRejectedException" preserve="all" />
-    <type fullname="Game.Framework.Network.Dispatching.INetworkDispatcher" preserve="all" />
     <type fullname="Game.Framework.Network.NetworkClientOptions" preserve="all" />
     <type fullname="Game.Framework.Network.NetworkManager" preserve="all" />
     <type fullname="Game.Framework.Network.NetworkManager/AuthenticationContext" preserve="all" />
@@ -39,7 +25,19 @@
   <assembly fullname="Game.Framework.Resources.YooAsset">
     <type fullname="Game.Resource.ResourceManager" preserve="all" />
   </assembly>
-  <assembly fullname="Game.Framework.Story">
+  <assembly fullname="Game.Framework.UI">
+    <type fullname="Game.Framework.UI.IUIAssetLoader" preserve="all" />
+    <type fullname="Game.Framework.UI.UIManager" preserve="all" />
+    <type fullname="Game.Framework.UI.UIVirtualList" preserve="all" />
+  </assembly>
+  <assembly fullname="Game">
+    <type fullname="Game.Framework.Audio.AudioGroup" preserve="all" />
+    <type fullname="Game.Framework.Audio.AudioManager" preserve="all" />
+    <type fullname="Game.Framework.Data.DataManager" preserve="all" />
+    <type fullname="Game.Framework.HotUpdate.IGame" preserve="all" />
+    <type fullname="Game.Framework.HotUpdate.IGameApplicationEvents" preserve="all" />
+    <type fullname="Game.Framework.HotUpdate.IGameHost" preserve="all" />
+    <type fullname="Game.Framework.Input.InputManager" preserve="all" />
     <type fullname="Game.Framework.Story.IStoryClock" preserve="all" />
     <type fullname="Game.Framework.Story.IStoryCommands" preserve="all" />
     <type fullname="Game.Framework.Story.IStoryPresenter" preserve="all" />
@@ -54,17 +52,6 @@
     <type fullname="Game.Framework.Story.StoryStatus" preserve="all" />
     <type fullname="Game.Framework.Story.StoryStepContext" preserve="all" />
     <type fullname="Game.Framework.Story.StoryStepOutcome" preserve="all" />
-  </assembly>
-  <assembly fullname="Game.Framework.UI">
-    <type fullname="UI.IUIAssetLoader" preserve="all" />
-    <type fullname="UI.UIManager" preserve="all" />
-    <type fullname="UI.UIVirtualList" preserve="all" />
-  </assembly>
-  <assembly fullname="Game.Framework.Unity">
-    <type fullname="Game.Framework.MonoSingleton`1" preserve="all" />
-    <type fullname="Game.Framework.Storage.LocalStorage" preserve="all" />
-  </assembly>
-  <assembly fullname="GameStarter.Runtime">
     <type fullname="Game.GameLogin" preserve="all" />
     <type fullname="Game.GameSettings" preserve="all" />
     <type fullname="Game.StartupArtwork" preserve="all" />

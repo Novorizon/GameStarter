@@ -9,7 +9,7 @@
     <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Assets/HotUpdate/TowerDefense/Online/*.cs" />
+    <Compile Include="../../Assets/Scripts/HotGame/TowerDefense/Online/*.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
 </Project>

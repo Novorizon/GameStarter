@@ -44,8 +44,7 @@ namespace Game.Editor
             Application.logMessageReceivedThreaded += capture;
             try
             {
-                GameBuild.ValidatePlayerScripts();
-                if (errors != 0)
+                if (!GameBuild.ValidatePlayerScripts() || errors != 0)
                 {
                     throw new InvalidOperationException("Unity reported errors while compiling Player scripts. Inspect the complete log.");
                 }
@@ -130,6 +129,7 @@ namespace Game.Editor
                         scenes = scenes,
                         locationPathName = "Builds/LocalSource/GameStarter.exe",
                         target = BuildTarget.StandaloneWindows64,
+                        extraScriptingDefines = new[] { "GAME_COMPILED_HOTGAME" },
                         options = BuildOptions.StrictMode
                     });
                     if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded)
@@ -170,7 +170,6 @@ namespace Game.Editor
                     {
                         using var settings = new SerializedObject(entry);
                         settings.FindProperty("enableHotUpdate").boolValue = false;
-                        settings.FindProperty("enableHotGame").boolValue = false;
                         settings.FindProperty("resourceMode").intValue = (int)ResourceMode.Offline;
                         settings.ApplyModifiedPropertiesWithoutUndo();
                     }

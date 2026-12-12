@@ -102,7 +102,7 @@ internal static partial class Program
         return new cfg.Tables(name =>
         {
             loaded?.Add(name);
-            return new Luban.ByteBuf(File.ReadAllBytes(Game.GameDataPaths.DataOutput + "/" + name + ".bytes"));
+            return new Luban.ByteBuf(File.ReadAllBytes("Assets/Datas/Luban/" + name + ".bytes"));
         });
     }
 

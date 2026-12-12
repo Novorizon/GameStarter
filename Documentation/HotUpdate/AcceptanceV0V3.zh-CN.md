@@ -22,6 +22,6 @@
 - 验收工具当时只采集一个 Rabbit prefab，并把 Warrior/Mage 映射到同一地址；该工具和地址现已删除。
 - V1 构建后必须确认 HotGame Bundle 哈希与 V0 相同。
 - V2 构建后必须确认 Rabbit Bundle 哈希与 V1 相同。
-- IL2CPP 构建必须执行 `GameDataSetup.ValidateLinkerPreservation()`，防止 YooAsset 反射文件系统被 UnityLinker 裁剪。
+- IL2CPP 构建必须执行 `GameResourceBuild.ValidateLinkerPreservation()`，防止 YooAsset 反射文件系统被 UnityLinker 裁剪。
 
 本地 `Artifacts/HotUpdateAcceptance` 已删除，防止旧 EXE 或旧资源包被误当作正式发布内容。

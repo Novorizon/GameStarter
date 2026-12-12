@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <FrameworkRuntime>../../Packages/com.novorizon.framework/Runtime</FrameworkRuntime>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/HotGame/Network/HotGame.Network.cs" />
+    <Compile Include="../../Assets/Scripts/HotGame/Protocol/GameServerRead.cs" />
+    <None Include="../../Assets/Scenes/Bootstrap.unity" Link="Bootstrap.unity" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="$(FrameworkRuntime)/Network/**/*.cs" />
+    <Compile Include="$(FrameworkRuntime)/Core/Tasks/TaskUtil.cs" />
+    <Compile Include="$(FrameworkRuntime)/Core/Threading/UnityThread.cs" />
+    <Reference Include="Google.Protobuf" HintPath="$(FrameworkRuntime)/Plugins/Google.Protobuf.dll" />
+    <Reference Include="BouncyCastle.Cryptography" HintPath="$(FrameworkRuntime)/Plugins/BouncyCastle.Cryptography.dll" />
+  </ItemGroup>
+</Project>
