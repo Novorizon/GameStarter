@@ -295,7 +295,7 @@ namespace Game.HotUpdate.Client
             }
 
             hub.Refresh();
-            var assets = new List<UnityEngine.Object>();
+            var assets = new List<IDisposable>();
             try
             {
                 var token = lifetime.Token;
@@ -308,7 +308,7 @@ namespace Game.HotUpdate.Client
                 assets.Add(map);
                 var battleFont = Art.CampFont ?? Art.Font;
 
-                Texture2D hudAtlas = null;
+                Asset<Texture2D> hudAtlas = null;
                 if (ResourceManager.IsValid(TowerDefensePrototypeView.HudAssetAddress))
                 {
                     hudAtlas = await ResourceManager.LoadAssetAsync<Texture2D>(TowerDefensePrototypeView.HudAssetAddress, token);
@@ -319,9 +319,9 @@ namespace Game.HotUpdate.Client
                 }
 
                 token.ThrowIfCancellationRequested();
-                battle = TowerDefensePrototypeView.Create(plan.Configuration, battleFont, map, plan.Seed, assets, Art, hudAtlas);
+                battle = TowerDefensePrototypeView.Create(plan.Configuration, battleFont, map.Value, plan.Seed, assets, Art, hudAtlas?.Value);
                 battle.transform.SetParent(root.transform, false);
-                battle.SetArt(map, Art.Atlas, battleFont);
+                battle.SetArt(map.Value, Art.Atlas, battleFont);
                 if (plan.Stage.Id == 1 && Journey.HighestWave == 0)
                 {
                     battle.EnableFirstBattleGuide();
@@ -361,7 +361,7 @@ namespace Game.HotUpdate.Client
             {
                 foreach (var asset in assets)
                 {
-                    ResourceManager.Release(asset);
+                    asset.Dispose();
                 }
 
                 entering = false;

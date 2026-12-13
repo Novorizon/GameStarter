@@ -43,7 +43,7 @@ namespace Game.HotUpdate.Client
         private Image briefingMap;
         private Button confirmStage;
         private CancellationTokenSource mapRequest;
-        private Sprite mapAsset;
+        private Asset<Sprite> mapAsset;
         private TMP_Text enemyTotal;
         private TMP_Text gold;
         private TMP_Text objectiveValue;
@@ -406,7 +406,7 @@ namespace Game.HotUpdate.Client
                 var asset = await ResourceManager.LoadAssetAsync<Sprite>(address, request.Token);
                 if (mapRequest != request)
                 {
-                    ResourceManager.Release(asset);
+                    asset?.Dispose();
                     return;
                 }
 
@@ -417,7 +417,7 @@ namespace Game.HotUpdate.Client
                 }
 
                 mapAsset = asset;
-                map.sprite = asset;
+                map.sprite = asset.Value;
                 map.enabled = true;
                 mapStatus.text = "";
             }
@@ -461,7 +461,7 @@ namespace Game.HotUpdate.Client
                 briefingMap.sprite = null;
             }
 
-            ResourceManager.Release(mapAsset);
+            mapAsset?.Dispose();
             mapAsset = null;
         }
 

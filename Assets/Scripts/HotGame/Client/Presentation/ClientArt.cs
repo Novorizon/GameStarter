@@ -13,7 +13,7 @@ namespace Game.HotUpdate.Client
 {
     public sealed class ClientArt : IDisposable
     {
-        private readonly List<UnityEngine.Object> assets = new List<UnityEngine.Object>();
+        private readonly List<IDisposable> assets = new List<IDisposable>();
         private readonly List<TMP_FontAsset> runtimeFonts = new List<TMP_FontAsset>();
         private readonly Dictionary<TravelerAppearance, Sprite> portraits = new Dictionary<TravelerAppearance, Sprite>();
         private Sprite[] campSprites;
@@ -115,7 +115,7 @@ namespace Game.HotUpdate.Client
                 assets.Add(asset);
             }
 
-            return asset;
+            return asset?.Value;
         }
 
         private async Task<T> LoadOptional<T>(string location, CancellationToken token) where T : UnityEngine.Object
@@ -184,7 +184,7 @@ namespace Game.HotUpdate.Client
             runtimeFonts.Clear();
             foreach (var asset in assets)
             {
-                ResourceManager.Release(asset);
+                asset.Dispose();
             }
 
             assets.Clear();

@@ -46,7 +46,7 @@ def validate_project(root=ROOT):
     assert 'com.novorizon.framework.hybridclr' not in modules
     assert 'com.novorizon.framework.hybridclr' not in manifest['dependencies']
     runtime = json.loads((root / 'Assets/Scripts/Game/Game.asmdef').read_text())
-    assert set(runtime['references']) == {'Game.Framework.Core', 'HybridCLR.Runtime', 'Game.Framework.Resources.YooAsset', 'Game.Framework.UI', 'ECS', 'GpuAnimator', 'Unity.InputSystem', 'YooAsset', 'Luban.Runtime', 'Unity.TextMeshPro', 'Unity.ugui'}
+    assert set(runtime['references']) == {'Game.Framework.Core', 'HybridCLR.Runtime', 'Game.Framework.Resources', 'Game.Framework.UI', 'ECS', 'GpuAnimator', 'Unity.InputSystem', 'YooAsset', 'Luban.Runtime', 'Unity.TextMeshPro', 'Unity.ugui'}
     assert 'Editor' not in runtime.get('includePlatforms', [])
     generated = json.loads((root / 'Assets/Scripts/HotGame/Generated/Data/Game.Data.Generated.asmdef').read_text())
     assert generated['name'] == 'Game.Data.Generated' and generated['references'] == ['Luban.Runtime'] and not generated['autoReferenced']
@@ -66,7 +66,7 @@ def validate_project(root=ROOT):
     assert not (root / 'Assets/Resources/NovorizonHotUpdateSettings.json').exists()
     hot = json.loads((root / 'Assets/Scripts/HotGame/Game.HotUpdate.asmdef').read_text())
     assert hot['name'] == 'Game.HotUpdate'
-    assert set(hot['references']) == {'ECS', 'Game', 'Game.Data.Generated', 'Luban.Runtime', 'Game.Framework.Resources.YooAsset', 'Game.Framework.Network', 'GpuAnimator', 'Game.Framework.Core', 'Game.Framework.UI', 'Unity.InputSystem', 'Unity.ugui', 'Unity.TextMeshPro'}
+    assert set(hot['references']) == {'ECS', 'Game', 'GameStarter.PlatformServices', 'Unity.Purchasing', 'Game.Data.Generated', 'Luban.Runtime', 'Game.Framework.Resources', 'Game.Framework.Network', 'GpuAnimator', 'Game.Framework.Core', 'Game.Framework.UI', 'Unity.InputSystem', 'Unity.ugui', 'Unity.TextMeshPro'}
     hot_project = root / 'Verification~/HotUpdate/HotUpdate.csproj'
     model = ET.parse(hot_project).getroot()
     assert model.findtext('.//DisableTransitiveProjectReferences', '').lower() == 'true'
@@ -123,7 +123,7 @@ def main():
             subprocess.run(['git', 'init', '-q', str(checkout)], env=git_env, check=True)
             subprocess.run(['git', '-C', str(checkout), 'remote', 'add', 'origin', origin], env=git_env, check=True)
             subprocess.run(['git', '-C', str(checkout), 'fetch', '--depth', '1', '--filter=blob:none', 'origin', source.fragment], env=git_env, check=True)
-            subprocess.run(['git', '-C', str(checkout), 'sparse-checkout', 'set', subfolder, 'Packages/com.novorizon.framework.hybridclr', 'Packages/com.novorizon.data', 'Packages/com.novorizon.framework.yooasset', 'Packages/com.novorizon.story'], env=git_env, check=True)
+            subprocess.run(['git', '-C', str(checkout), 'sparse-checkout', 'set', subfolder, 'Packages/com.novorizon.framework.hybridclr', 'Packages/com.novorizon.data', 'Standalone/com.novorizon.framework.resources', 'Packages/com.novorizon.story'], env=git_env, check=True)
             subprocess.run(['git', '-C', str(checkout), 'checkout', '--detach', '-q', 'FETCH_HEAD'], env=git_env, check=True)
             framework = checkout / subfolder
         framework = framework.resolve()
@@ -131,6 +131,12 @@ def main():
         assert package['name'] == 'com.novorizon.framework'
         assert package['version'] == next(m['version'] for m in catalog if m['id'] == package['name'])
         assert any((framework / source).is_file() for source in ('Runtime/Core/Lifecycle/MonoSingleton.cs', 'Runtime/Unity/MonoSingleton.cs'))
+        resources = ROOT / 'Packages/com.novorizon.framework.resources'
+        if not resources.is_dir():
+            resources = framework.parent.parent / 'Standalone/com.novorizon.framework.resources'
+        resource_spec = next(m for m in catalog if m['id'] == 'com.novorizon.framework.resources')
+        resource_package = json.loads((resources / 'package.json').read_text())
+        assert (resource_package['name'], resource_package['version']) == (resource_spec['id'], resource_spec['version'])
         hot_package = framework.parent / 'com.novorizon.framework.hybridclr'
         assert json.loads((hot_package / 'package.json').read_text())['name'] == 'com.novorizon.framework.hybridclr'
         data_package = framework.parent / 'com.novorizon.data'
@@ -154,7 +160,7 @@ def main():
         env.setdefault('DOTNET_PROCESSOR_COUNT', '2')
         env.setdefault('DOTNET_CLI_HOME', str(Path(temp) / 'dotnet-home'))
         env.setdefault('DOTNET_SKIP_FIRST_TIME_EXPERIENCE', '1')
-        subprocess.run([args.dotnet, 'build', 'Verification~/GameStarter.Verification.csproj', '-c', 'Release', '-m:1', '--disable-build-servers', '--nologo', '-p:FrameworkPackageRoot=' + str(framework), '-p:HotUpdatePackageRoot=' + str(hot_package), '-p:DataPackageRoot=' + str(data_package), '-p:LubanPackageRoot=' + str(luban), '-p:YooAssetPackageRoot=' + str(yoo / 'Assets/YooAsset'), '-p:ResourcesPackageRoot=' + str(framework.parent / 'com.novorizon.framework.yooasset')], cwd=ROOT, env=env, check=True)
+        subprocess.run([args.dotnet, 'build', 'Verification~/GameStarter.Verification.csproj', '-c', 'Release', '-m:1', '--disable-build-servers', '--nologo', '-p:FrameworkPackageRoot=' + str(framework), '-p:HotUpdatePackageRoot=' + str(hot_package), '-p:DataPackageRoot=' + str(data_package), '-p:LubanPackageRoot=' + str(luban), '-p:YooAssetPackageRoot=' + str(yoo / 'Assets/YooAsset'), '-p:ResourcesPackageRoot=' + str(resources)], cwd=ROOT, env=env, check=True)
         subprocess.run([args.dotnet, 'Verification~/bin/Release/net8.0/GameStarter.Verification.dll'], cwd=ROOT, env=env, check=True)
         for suite in ['TowerDefenseDomain', 'TowerDefenseOnline']:
             subprocess.run([args.dotnet, 'run', '--project', 'Verification~/' + suite + '/' + suite + '.csproj', '-c', 'Release'], cwd=ROOT, env=env, check=True)

@@ -29,9 +29,14 @@ namespace Game.Resource
     public struct DownloadResult { public bool IsReady; public ResourceDownloadStatus Status; }
     public sealed class RemoteDownloadSetting
     {
-        public string MainUrl;
         public IProgress<ResourceDownloadProgress> Progress;
     }
+    public sealed class Asset<T> : IDisposable where T : UnityEngine.Object
+    {
+        public T Value { get; private set; }
+        public void Dispose() => Value = null;
+    }
+
     public static class ResourceManager
     {
         public static int Shutdowns;
@@ -39,13 +44,12 @@ namespace Game.Resource
         public static bool IsReady => true;
         public static ResourceDownloadProgress? DownloadProgress => null;
         public static Task<DownloadResult> DownloadAsync(RemoteDownloadSetting setting, CancellationToken token) => Task.FromResult(default(DownloadResult));
-        public static Task<T> LoadAssetAsync<T>(string path, CancellationToken token) where T : UnityEngine.Object => Task.FromResult<T>(null);
-        public static bool Release(UnityEngine.Object asset) => true;
-        public static Task ShutdownAsync()
+        public static Task<Asset<T>> LoadAssetAsync<T>(string path, CancellationToken token) where T : UnityEngine.Object => Task.FromResult<Asset<T>>(null);
+        public static Task<bool> ShutdownAsync()
         {
             OnShutdown?.Invoke();
             Shutdowns++;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 }

@@ -25,9 +25,6 @@ namespace Game
     /// <summary>按固定流程更新一个 YooAsset 资源版本，并在需要时启动 HotGame。</summary>
     public static class HotUpdateManager
     {
-        private const int DownloadTimeoutSeconds = 120;
-
-        private static string resourceCdnUrl;
         private static bool initialized;
         private static bool disposed = true;
         private static HotUpdateResult? startupResult;
@@ -47,8 +44,8 @@ namespace Game
         /// <summary>热更入口是否已经完成本次生命周期初始化。</summary>
         public static bool IsInitialized => initialized;
 
-        /// <summary>保存本次启动使用的 CDN 地址并重置进度。</summary>
-        public static void Initialize(string resourceCdnUrl = null)
+        /// <summary>重置本次启动的状态与进度。</summary>
+        public static void Initialize()
         {
             if (initialized)
             {
@@ -57,7 +54,6 @@ namespace Game
 
             initialized = true;
             disposed = false;
-            HotUpdateManager.resourceCdnUrl = resourceCdnUrl?.Trim();
             startupResult = null;
             startupCancellation = null;
             game = null;
@@ -73,7 +69,7 @@ namespace Game
             HotUpdateResult result;
             try
             {
-                result = await UpdateResourcesInternalAsync(lifetime.Token);
+                result = await DownloadResourcesAsync(lifetime.Token);
                 if (lifetime.IsCancellationRequested)
                 {
                     result = HotUpdateResult.Cancelled;
@@ -185,37 +181,17 @@ namespace Game
         }
 
         /// <summary>检查远端资源并返回结果；资源来源切换由 GameEntry 决定。</summary>
-        private static async Task<HotUpdateResult> UpdateResourcesInternalAsync(CancellationToken token)
+        private static async Task<HotUpdateResult> DownloadResourcesAsync(CancellationToken token)
         {
             if (ResourceManager.IsReady)
             {
                 return HotUpdateResult.Ready;
             }
 
-            if (string.IsNullOrEmpty(resourceCdnUrl))
-            {
-                return HotUpdateResult.ResourcesUnavailable;
-            }
-
-            using var download = CancellationTokenSource.CreateLinkedTokenSource(token);
-            download.CancelAfter(TimeSpan.FromSeconds(DownloadTimeoutSeconds));
-            var result = await DownloadResourcesAsync(resourceCdnUrl, download.Token);
-            if (token.IsCancellationRequested)
-            {
-                return HotUpdateResult.Cancelled;
-            }
-
-            return result == HotUpdateResult.Cancelled ? HotUpdateResult.ResourcesUnavailable : result;
-        }
-
-        /// <summary>调用 YooAsset 下载远端 Manifest 中缺少的全部资源。</summary>
-        private static async Task<HotUpdateResult> DownloadResourcesAsync(string url, CancellationToken token)
-        {
             StartupMessage = "准备游戏资源";
             Progress = .20f;
             var result = await ResourceManager.DownloadAsync(new RemoteDownloadSetting
             {
-                MainUrl = url,
                 Progress = new Progress<ResourceDownloadProgress>(ReportProgress)
             }, token);
             if (result.IsReady)
@@ -235,29 +211,22 @@ namespace Game
         /// <summary>读取固定地址中的 HotGame 代码清单，并归还资源引用。</summary>
         private static async Task<HotGameCodeLayout> ReadCodeLayoutAsync(CancellationToken token)
         {
-            var asset = await ResourceManager.LoadAssetAsync<TextAsset>(HotGameCodeLayout.Address, token);
+            using var asset = await ResourceManager.LoadAssetAsync<TextAsset>(HotGameCodeLayout.Address, token);
             if (asset == null)
             {
                 GameLog.Error("HotGame code layout is unavailable: " + HotGameCodeLayout.Address);
                 return null;
             }
 
-            try
+            var layout = JsonUtility.FromJson<HotGameCodeLayout>(asset.Value.text);
+            if (layout == null || string.IsNullOrWhiteSpace(layout.entryType)
+                || layout.aotMetadata == null || layout.assemblies == null || layout.assemblies.Length == 0)
             {
-                var layout = JsonUtility.FromJson<HotGameCodeLayout>(asset.text);
-                if (layout == null || string.IsNullOrWhiteSpace(layout.entryType)
-                    || layout.aotMetadata == null || layout.assemblies == null || layout.assemblies.Length == 0)
-                {
-                    GameLog.Error("HotGame code layout is invalid.");
-                    return null;
-                }
+                GameLog.Error("HotGame code layout is invalid.");
+                return null;
+            }
 
-                return layout;
-            }
-            finally
-            {
-                ResourceManager.Release(asset);
-            }
+            return layout;
         }
 
         /// <summary>按清单顺序读取代码资源字节，并逐个归还资源引用。</summary>
@@ -271,20 +240,13 @@ namespace Game
             var bytes = new byte[locations.Count][];
             for (int index = 0; index < locations.Count; index++)
             {
-                var asset = await ResourceManager.LoadAssetAsync<TextAsset>(locations[index], token);
+                using var asset = await ResourceManager.LoadAssetAsync<TextAsset>(locations[index], token);
                 if (asset == null)
                 {
                     return null;
                 }
 
-                try
-                {
-                    bytes[index] = asset.bytes;
-                }
-                finally
-                {
-                    ResourceManager.Release(asset);
-                }
+                bytes[index] = asset.Value.bytes;
             }
 
             return bytes;

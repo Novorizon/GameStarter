@@ -91,6 +91,7 @@ namespace Game.HotUpdate
             InputManager.Instance.Initialize(source, source != null ? "Gameplay" : null);
             DataManager.Initialize();
             GameSettings.Initialize();
+            SubscribeSpriteAtlases();
             if (!UIManager.Initialize(new YooAssetUIAssetLoader()))
             {
                 return false;
@@ -145,6 +146,7 @@ namespace Game.HotUpdate
             }
 
             stopped = true;
+            ReleaseSpriteAtlases();
             IapManager.Release();
             NetworkManager.Release();
             if (managersStarted)

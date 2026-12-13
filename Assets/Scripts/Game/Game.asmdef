@@ -4,7 +4,7 @@
   "references": [
     "Game.Framework.Core",
     "HybridCLR.Runtime",
-    "Game.Framework.Resources.YooAsset",
+    "Game.Framework.Resources",
     "Game.Framework.UI",
     "ECS",
     "GpuAnimator",

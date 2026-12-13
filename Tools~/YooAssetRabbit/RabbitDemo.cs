@@ -20,6 +20,7 @@ namespace GameStarter.RabbitTest
         [SerializeField] private Font font;
 
         private ResourcePackage package;
+        private Asset<GameObject> rabbitPrefab;
         private string status = "正在检查资源版本";
         private string resourceVersion;
         private string modelName;
@@ -73,9 +74,10 @@ namespace GameStarter.RabbitTest
                     ? $"下载资源　{value.CompletedBytes / 1048576f:F1} / {value.TotalBytes / 1048576f:F1} MB"
                     : "正在准备资源";
             });
-            bool online = Uri.TryCreate(remote, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
-            ResourceMode mode = online ? ResourceMode.Online : ResourceMode.Offline;
-            var prepare = ResourceManager.InitializeAsync(mode, destroyCancellationToken);
+            var parameters = string.IsNullOrWhiteSpace(remote) ? null : YooAssetsSettings.CreateHostPlayModeParameters(remote);
+            bool online = parameters != null;
+            parameters ??= YooAssetsSettings.CreateOfflinePlayModeParameters();
+            var prepare = ResourceManager.InitializeAsync(parameters, destroyCancellationToken);
             while (!prepare.IsCompleted)
             {
                 yield return null;
@@ -92,7 +94,6 @@ namespace GameStarter.RabbitTest
             {
                 var downloading = ResourceManager.DownloadAsync(new RemoteDownloadSetting
                 {
-                    MainUrl = remote,
                     Progress = updates
                 }, destroyCancellationToken);
                 while (!downloading.IsCompleted)
@@ -149,7 +150,7 @@ namespace GameStarter.RabbitTest
         private IEnumerator ShowRabbit()
         {
             yield return SceneManager.LoadSceneAsync(Showcase);
-            var rabbit = ResourceManager.LoadAssetAsync<GameObject>(RabbitAddress);
+            var rabbit = ResourceManager.LoadAssetAsync<GameObject>(RabbitAddress, destroyCancellationToken);
             yield return new WaitUntil(() => rabbit.IsCompleted);
             if (rabbit.Status != TaskStatus.RanToCompletion || rabbit.Result == null)
             {
@@ -157,7 +158,8 @@ namespace GameStarter.RabbitTest
                 yield break;
             }
 
-            GameObject instance = Instantiate(rabbit.Result);
+            rabbitPrefab = rabbit.Result;
+            GameObject instance = Instantiate(rabbitPrefab.Value);
             Renderer[] renderers = instance.GetComponentsInChildren<Renderer>();
             if (renderers.Length == 0)
             {
@@ -187,6 +189,11 @@ namespace GameStarter.RabbitTest
                 yield return Capture("model");
                 Application.Quit();
             }
+        }
+
+        private void OnDestroy()
+        {
+            rabbitPrefab?.Dispose();
         }
 
         private void Fail(string message, string detail)

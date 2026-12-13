@@ -40,16 +40,16 @@
       "hash": "5bf37118c412ce6f188340fe75661e54c0d91515"
     },
     "com.novorizon.framework": {
-      "version": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework#5bf37118c412ce6f188340fe75661e54c0d91515",
+      "version": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework#a286e08465a7e6a043443fa6f34748cd4812e182",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.unity.modules.jsonserialize": "1.0.0"
       },
-      "hash": "5bf37118c412ce6f188340fe75661e54c0d91515"
+      "hash": "a286e08465a7e6a043443fa6f34748cd4812e182"
     },
     "com.novorizon.framework.all": {
-      "version": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.all#5bf37118c412ce6f188340fe75661e54c0d91515",
+      "version": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.all#a286e08465a7e6a043443fa6f34748cd4812e182",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -71,7 +71,7 @@
         "com.unity.textmeshpro": "3.0.6",
         "com.unity.modules.video": "1.0.0"
       },
-      "hash": "5bf37118c412ce6f188340fe75661e54c0d91515"
+      "hash": "a286e08465a7e6a043443fa6f34748cd4812e182"
     },
     "com.novorizon.framework.ui": {
       "version": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.ui#5bf37118c412ce6f188340fe75661e54c0d91515",
@@ -84,15 +84,15 @@
       },
       "hash": "5bf37118c412ce6f188340fe75661e54c0d91515"
     },
-    "com.novorizon.framework.yooasset": {
-      "version": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.yooasset#5bf37118c412ce6f188340fe75661e54c0d91515",
+    "com.novorizon.framework.resources": {
+      "version": "https://github.com/Novorizon/UnityPackages.git?path=/Standalone/com.novorizon.framework.resources#a286e08465a7e6a043443fa6f34748cd4812e182",
       "depth": 0,
       "source": "git",
       "dependencies": {
-        "com.novorizon.framework": "0.18.0-preview.8",
+        "com.novorizon.framework": "0.18.0-preview.9",
         "com.tuyoogame.yooasset": "2.3.18"
       },
-      "hash": "5bf37118c412ce6f188340fe75661e54c0d91515"
+      "hash": "a286e08465a7e6a043443fa6f34748cd4812e182"
     },
     "com.novorizon.gpuanimator": {
       "version": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.gpuanimator#5bf37118c412ce6f188340fe75661e54c0d91515",

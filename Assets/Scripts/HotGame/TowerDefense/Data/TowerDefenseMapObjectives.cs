@@ -147,7 +147,7 @@ namespace Game.HotUpdate.TowerDefense.Data
             foreach (var stage in stages)
             {
                 string address = "TowerDefense/Maps/" + Path.GetFileName(stage.MapAsset);
-                var asset = await ResourceManager.LoadAssetAsync<TextAsset>(address, token);
+                using var asset = await ResourceManager.LoadAssetAsync<TextAsset>(address, token);
                 if (asset == null)
                 {
                     GameLog.Error("Battle map settings are unavailable: " + address);
@@ -156,26 +156,19 @@ namespace Game.HotUpdate.TowerDefense.Data
 
                 try
                 {
-                    var rules = JsonUtility.FromJson<MapRules>(asset.text);
+                    var rules = JsonUtility.FromJson<MapRules>(asset.Value.text);
                     GridNavigationMap navigation = null;
                     if (!string.IsNullOrEmpty(rules?.navigationGrid))
                     {
                         string gridAddress = "TowerDefense/Maps/" + rules.navigationGrid;
-                        var grid = await ResourceManager.LoadAssetAsync<TextAsset>(gridAddress, token);
+                        using var grid = await ResourceManager.LoadAssetAsync<TextAsset>(gridAddress, token);
                         if (grid == null)
                         {
                             GameLog.Error("Battle navigation grid is unavailable: " + gridAddress);
                             return null;
                         }
 
-                        try
-                        {
-                            navigation = GridNavigationMap.Parse(grid.text);
-                        }
-                        finally
-                        {
-                            ResourceManager.Release(grid);
-                        }
+                        navigation = GridNavigationMap.Parse(grid.Value.text);
                     }
 
                     settings.Add(stage.Id, Parse(rules, navigation));
@@ -184,10 +177,6 @@ namespace Game.HotUpdate.TowerDefense.Data
                 {
                     GameLog.Error("Invalid battle map settings in " + address + ": " + error.Message);
                     return null;
-                }
-                finally
-                {
-                    ResourceManager.Release(asset);
                 }
             }
 

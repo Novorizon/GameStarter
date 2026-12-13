@@ -207,20 +207,8 @@ namespace Game.Framework.Data
 
         private static async Task<byte[]> LoadAssetBytesAsync(string location, CancellationToken token)
         {
-            var asset = await ResourceManager.LoadAssetAsync<TextAsset>(location, token);
-            if (asset == null)
-            {
-                return null;
-            }
-
-            try
-            {
-                return asset.bytes;
-            }
-            finally
-            {
-                ResourceManager.Release(asset);
-            }
+            using var asset = await ResourceManager.LoadAssetAsync<TextAsset>(location, token);
+            return asset?.Value.bytes;
         }
     }
 }

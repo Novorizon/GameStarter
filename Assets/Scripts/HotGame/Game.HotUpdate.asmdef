@@ -5,7 +5,7 @@
     "Game",
     "GameStarter.PlatformServices",
     "Game.Framework.Core",
-    "Game.Framework.Resources.YooAsset",
+    "Game.Framework.Resources",
     "Game.Framework.UI",
     "ECS",
     "GpuAnimator",

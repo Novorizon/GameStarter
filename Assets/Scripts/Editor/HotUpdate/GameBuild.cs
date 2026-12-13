@@ -154,7 +154,10 @@ namespace Game.Framework.HotUpdate.Editor
         [MenuItem("Tools/Novorizon/Hot Update/2. Build New Player")]
         public static void BuildNewPlayer()
         {
-            Run(TryBuildNewPlayer);
+            if (!Run(TryBuildNewPlayer) && Application.isBatchMode)
+            {
+                throw new BuildFailedException("Player build failed. Check the preceding build log.");
+            }
         }
 
         private static bool TryBuildNewPlayer()
@@ -165,7 +168,26 @@ namespace Game.Framework.HotUpdate.Editor
                 Debug.LogError("Add a startup scene to Build Settings.");
                 return false;
             }
-            if (!TryPrepareCodeResources() || !GameResourceBuild.TryBuildResources(true))
+            return TryPrepareCodeResources() && TryBuildPreparedPlayer(scenes);
+        }
+
+        /// <summary>批处理第二阶段。PrepareCodeResources 触发重编译时，在下一次 Editor 启动后继续。</summary>
+        public static void BuildPreparedPlayer()
+        {
+            var scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
+            if (scenes.Length == 0 || !File.Exists(Path.Combine(GameCodeResources.Output, "code.json")))
+            {
+                throw new BuildFailedException("Configure the startup scene and run PrepareCodeResources for this target first.");
+            }
+            if (!TryBuildPreparedPlayer(scenes))
+            {
+                throw new BuildFailedException("Prepared Player build failed. Check the preceding build log.");
+            }
+        }
+
+        private static bool TryBuildPreparedPlayer(string[] scenes)
+        {
+            if (!GameResourceBuild.TryBuildResources(true))
             {
                 return false;
             }

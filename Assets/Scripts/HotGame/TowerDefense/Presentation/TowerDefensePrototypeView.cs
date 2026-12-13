@@ -143,7 +143,7 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             TMP_FontAsset uiFont,
             Sprite map = null,
             uint randomSeed = 1,
-            List<UnityEngine.Object> assets = null,
+            List<IDisposable> assets = null,
             ClientArt art = null,
             Texture2D hudAtlas = null)
         {
@@ -163,7 +163,7 @@ namespace Game.HotUpdate.TowerDefense.Presentation
             {
                 if (assets != null)
                 {
-                    root.AddComponent<PrototypeAssetLifetime>().OwnAssets(assets);
+                    root.AddComponent<PrototypeAssetLifetime>().Own(assets);
                 }
 
                 view.Initialize(config, uiFont, map, randomSeed, art, hudAtlas);

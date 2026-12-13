@@ -7,9 +7,19 @@ using GameLog = Game.Framework.Logger;
 
 namespace Game
 {
+    /// <summary>启动场景中的序列化选项，数值与已有场景保持一致。</summary>
+    public enum ResourceMode
+    {
+        Offline = 0,
+        Online = 1,
+        EditorSimulation = 2
+    }
+
     /// <summary>场景入口：配置并启动发行流程，管理启动界面和服务生命周期。</summary>
     public sealed partial class GameEntry : MonoBehaviour
     {
+        private const int OnlineTimeoutSeconds = 120;
+
         [SerializeField, Tooltip("启动时检查并更新资源。关闭后直接使用客户端内置资源和游戏代码。")]
         private bool enableHotUpdate = true;
         [SerializeField]
@@ -18,6 +28,8 @@ namespace Game
         private bool simulateResourcesInEditor = true;
         [SerializeField, Tooltip("资源独立热更的 CDN 包目录。留空时使用内置资源。")]
         private string resourceCdnUrl;
+        [SerializeField, Tooltip("可选的备用 CDN 包目录。留空时使用主地址。")]
+        private string fallbackCdnUrl;
         private StartupScreen startupScreen;
         private CancellationTokenSource gameCancellation;
         private bool stopped;
@@ -35,7 +47,7 @@ namespace Game
                 Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
             }
 #endif
-            HotUpdateManager.Initialize(resourceCdnUrl);
+            HotUpdateManager.Initialize();
             if (enableHotUpdate)
             {
                 startupScreen = StartupScreen.Open();
@@ -50,51 +62,20 @@ namespace Game
             using var lifetime = new CancellationTokenSource();
             gameCancellation = lifetime;
             var token = lifetime.Token;
-            ResourceMode startupResourceMode = GetResourceMode();
             try
             {
-                bool result = await ResourceManager.InitializeAsync(startupResourceMode, token);
-                if (!result)
+                var result = await PrepareResourcesAsync(token);
+                if (token.IsCancellationRequested)
                 {
-                    var failure = token.IsCancellationRequested ? HotUpdateResult.Cancelled : HotUpdateResult.ResourcesUnavailable;
-                    startupScreen?.Complete(failure);
-                    return failure;
+                    result = HotUpdateResult.Cancelled;
+                }
+                else if (result == HotUpdateResult.Ready)
+                {
+                    result = await HotUpdateManager.StartHotGameAsync(token);
                 }
 
-                HotUpdateResult startupResult;
-                if (enableHotUpdate)
-                {
-                    startupResult = await HotUpdateManager.HotUpdateAsync(token);
-                    if (startupResult == HotUpdateResult.ResourcesUnavailable)
-                    {
-                        bool builtInResourcesReady = await ResourceManager.ReinitializeAsync(ResourceMode.Offline, token);
-                        if (builtInResourcesReady)
-                        {
-                            // 内置资源包也包含 HotGame 的代码清单和 DLL。
-                            resourceMode = ResourceMode.Offline;
-                            startupResult = HotUpdateResult.Ready;
-                        }
-                        else if (token.IsCancellationRequested)
-                        {
-                            startupResult = HotUpdateResult.Cancelled;
-                        }
-                    }
-                }
-                else
-                {
-                    startupResult = HotUpdateResult.Ready;
-                }
-
-                if (startupResult != HotUpdateResult.Ready)
-                {
-                    startupScreen?.Complete(startupResult);
-                    return startupResult;
-                }
-
-                startupResult = await HotUpdateManager.StartHotGameAsync(token);
-
-                startupScreen?.Complete(startupResult);
-                return startupResult;
+                startupScreen?.Complete(result);
+                return result;
             }
             finally
             {
@@ -102,7 +83,44 @@ namespace Game
             }
         }
 
-        /// <summary>根据运行环境和 HotUpdate 开关确定 ResourceManager 使用的资源模式。</summary>
+        private async Task<HotUpdateResult> PrepareResourcesAsync(CancellationToken token)
+        {
+            var mode = GetResourceMode();
+            var parameters = CreateResourceParameters(mode);
+            if (mode != ResourceMode.Online)
+            {
+                bool ready = await ResourceManager.InitializeAsync(parameters, token);
+                return ready ? HotUpdateResult.Ready : HotUpdateResult.ResourcesUnavailable;
+            }
+
+            // 沿用一次在线准备的超时预算，涵盖文件系统挂载、清单和缺失资源下载。
+            using var online = CancellationTokenSource.CreateLinkedTokenSource(token);
+            online.CancelAfter(TimeSpan.FromSeconds(OnlineTimeoutSeconds));
+            if (await ResourceManager.InitializeAsync(parameters, online.Token))
+            {
+                var update = await HotUpdateManager.HotUpdateAsync(online.Token);
+                if (!online.IsCancellationRequested && update != HotUpdateResult.ResourcesUnavailable)
+                {
+                    return update;
+                }
+            }
+
+            if (token.IsCancellationRequested)
+            {
+                return HotUpdateResult.Cancelled;
+            }
+
+            // 在线超时不取消整个启动。先等待原生操作结束，再挂载内置包。
+            var offline = CreateResourceParameters(ResourceMode.Offline);
+            if (!await ResourceManager.ReinitializeAsync(offline, token))
+            {
+                return HotUpdateResult.ResourcesUnavailable;
+            }
+
+            resourceMode = ResourceMode.Offline;
+            return HotUpdateResult.Ready;
+        }
+
         private ResourceMode GetResourceMode()
         {
 #if UNITY_EDITOR
@@ -111,12 +129,23 @@ namespace Game
                 return ResourceMode.EditorSimulation;
             }
 #endif
-            if (enableHotUpdate)
+            if (!enableHotUpdate || (resourceMode == ResourceMode.Online && string.IsNullOrWhiteSpace(resourceCdnUrl)))
             {
-                return resourceMode;
+                return ResourceMode.Offline;
             }
+            return resourceMode;
+        }
 
-            return ResourceMode.Offline;
+        /// <summary>在项目入口选择文件系统。需要调整 Bundle 加载策略时，在这里配置返回的参数。</summary>
+        private YooAsset.InitializeParameters CreateResourceParameters(ResourceMode mode)
+        {
+            return mode switch
+            {
+                ResourceMode.Offline => YooAssetsSettings.CreateOfflinePlayModeParameters(),
+                ResourceMode.Online => YooAssetsSettings.CreateHostPlayModeParameters(resourceCdnUrl, fallbackCdnUrl),
+                ResourceMode.EditorSimulation => YooAssetsSettings.CreateEditorSimulateModeParameters(),
+                _ => throw new ArgumentOutOfRangeException(nameof(mode))
+            };
         }
 
         /// <summary>只触发一次游戏关闭，并保存可供外部等待的关闭任务。</summary>

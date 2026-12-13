@@ -22,7 +22,8 @@
     <type fullname="Game.Framework.Network.RemoteRequestException" preserve="all" />
     <type fullname="Game.Framework.Network.TcpClientOptions" preserve="all" />
   </assembly>
-  <assembly fullname="Game.Framework.Resources.YooAsset">
+  <assembly fullname="Game.Framework.Resources">
+    <type fullname="Game.Resource.Asset`1" preserve="all" />
     <type fullname="Game.Resource.ResourceManager" preserve="all" />
   </assembly>
   <assembly fullname="Game.Framework.UI">

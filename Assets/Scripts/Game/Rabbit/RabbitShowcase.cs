@@ -16,12 +16,12 @@ namespace Game
         private const string GroundMaterialAddress = "Common/Rendering/WorldLit";
         private const string SceneName = "RabbitShowcase";
 
-        private GameObject model;
+        private Asset<GameObject> modelPrefab;
         private Transform pivot;
-        private Material groundMaterialAsset;
+        private Asset<Material> groundMaterialAsset;
         private Material groundMaterial;
 
-        /// <summary>加载 Rabbit Mage，并建立相机、灯光和地面。</summary>
+        /// <summary>加载 Rabbit Mage，并配置主相机、灯光和地面。</summary>
         public static async Task<bool> EnterAsync(CancellationToken token = default)
         {
             if (FindFirstObjectByType<RabbitShowcase>() != null)
@@ -29,8 +29,8 @@ namespace Game
                 return true;
             }
 
-            var instance = await ResourceManager.LoadInstantiateAsync(ModelAddress, token);
-            if (instance == null)
+            var prefab = await ResourceManager.LoadAssetAsync<GameObject>(ModelAddress, token);
+            if (prefab == null)
             {
                 GameLog.Error("Rabbit model is unavailable: " + ModelAddress);
                 return false;
@@ -40,16 +40,14 @@ namespace Game
             if (groundMaterialAsset == null)
             {
                 GameLog.Error("Rabbit ground material is unavailable: " + GroundMaterialAddress);
-                ResourceManager.Release(instance);
-                Object.Destroy(instance);
+                prefab.Dispose();
                 return false;
             }
 
             if (token.IsCancellationRequested)
             {
-                ResourceManager.Release(groundMaterialAsset);
-                ResourceManager.Release(instance);
-                Object.Destroy(instance);
+                groundMaterialAsset.Dispose();
+                prefab.Dispose();
                 return false;
             }
 
@@ -63,20 +61,19 @@ namespace Game
             var root = new GameObject(SceneName);
             SceneManager.MoveGameObjectToScene(root, scene);
             var showcase = root.AddComponent<RabbitShowcase>();
-            showcase.Build(instance, groundMaterialAsset, scene);
+            showcase.Build(prefab, groundMaterialAsset);
             GameLog.Info("RABBIT_SHOWCASE_READY");
             return true;
         }
 
         /// <summary>把模型对齐到地面，并为展示场景创建基础渲染对象。</summary>
-        private void Build(GameObject instance, Material materialAsset, Scene scene)
+        private void Build(Asset<GameObject> prefab, Asset<Material> materialAsset)
         {
-            model = instance;
+            modelPrefab = prefab;
             groundMaterialAsset = materialAsset;
-            SceneManager.MoveGameObjectToScene(instance, scene);
             pivot = new GameObject("RabbitPivot").transform;
             pivot.SetParent(transform, false);
-            model.transform.SetParent(pivot, true);
+            var model = Object.Instantiate(prefab.Value, pivot, true);
 
             Bounds bounds = CalculateBounds(model);
             model.transform.position += new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
@@ -112,7 +109,7 @@ namespace Game
             ground.name = "Ground";
             ground.transform.SetParent(transform, false);
             ground.transform.localScale = Vector3.one * Mathf.Max(1.2f, height * .32f);
-            groundMaterial = new Material(groundMaterialAsset);
+            groundMaterial = new Material(groundMaterialAsset.Value);
             groundMaterial.color = new Color(.055f, .17f, .12f);
             ground.GetComponent<Renderer>().sharedMaterial = groundMaterial;
         }
@@ -144,13 +141,13 @@ namespace Game
             return bounds;
         }
 
-        /// <summary>场景销毁时归还模型实例持有的 YooAsset 引用。</summary>
+        /// <summary>展示场景销毁时归还模型预制体和材质引用。</summary>
         private void OnDestroy()
         {
-            if (model != null)
+            if (modelPrefab != null)
             {
-                ResourceManager.Release(model);
-                model = null;
+                modelPrefab.Dispose();
+                modelPrefab = null;
             }
 
             if (groundMaterial != null)
@@ -161,7 +158,7 @@ namespace Game
 
             if (groundMaterialAsset != null)
             {
-                ResourceManager.Release(groundMaterialAsset);
+                groundMaterialAsset.Dispose();
                 groundMaterialAsset = null;
             }
         }

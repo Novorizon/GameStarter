@@ -9,7 +9,7 @@ node 'Tools~/YooAssetRabbit/Smoke.mjs'
 
 构建产物位于 `Artifacts/YooAssetRabbit/`，包含 `PC-0.0.1/`、`CDN-Baseline/` 和 `CDN-Patch/`。运行 `GameStarter.exe` 打开测试客户端。`-rabbit-cdn <URL>` 可覆盖内置下载地址，`Build.ps1 -BundlesOnly` 可只重建资源包。首次构建使用 GameStarter 本机已解析的 Unity 包缓存。
 
-启动时先调用 `ResourceManager.InitializeAsync(ResourceMode.Online, token)`，再由 `DownloadAsync` 检查 `DefaultPackage.version`、更新 Manifest 并下载缺失 bundle，完成后才显示试玩登录。后续启动复用 YooAsset 下载缓存；不配置有效 CDN 时使用 Offline 内置资源。
+启动时先从 CDN 地址创建 Host 参数，调用 `ResourceManager.InitializeAsync(parameters, token)` 挂载文件系统，再由 `DownloadAsync` 检查 `DefaultPackage.version`、更新 Manifest 并下载缺失 bundle，完成后才显示试玩登录。后续启动复用 YooAsset 下载缓存；不配置有效 CDN 时使用 Offline 内置资源。
 
 本机冒烟测试用回环 HTTP 服务先提供基线，接着切换到补丁，再重启一次验证缓存。它核验三个阶段使用同一个 EXE，保存启动、下载及场景的截图和日志。程序使用 Mono 运行，适用于 YooAsset 资源更新试验。正式 GameStarter 同样由 YooAsset Package Manifest 选择版本；HotGame DLL 作为同一 Package 的普通资源下载。
 

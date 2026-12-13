@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "com.novorizon.framework": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework#5bf37118c412ce6f188340fe75661e54c0d91515",
+    "com.novorizon.framework": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework#a286e08465a7e6a043443fa6f34748cd4812e182",
     "com.unity.ide.visualstudio": "2.0.22",
     "com.unity.modules.animation": "1.0.0",
     "com.unity.modules.assetbundle": "1.0.0",
@@ -16,12 +16,12 @@
     "com.novorizon.ability": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.ability#5bf37118c412ce6f188340fe75661e54c0d91515",
     "com.novorizon.ecs": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.ecs#5bf37118c412ce6f188340fe75661e54c0d91515",
     "com.novorizon.framework.ui": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.ui#5bf37118c412ce6f188340fe75661e54c0d91515",
-    "com.novorizon.framework.yooasset": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.yooasset#5bf37118c412ce6f188340fe75661e54c0d91515",
+    "com.novorizon.framework.resources": "https://github.com/Novorizon/UnityPackages.git?path=/Standalone/com.novorizon.framework.resources#a286e08465a7e6a043443fa6f34748cd4812e182",
     "com.novorizon.gpuanimator": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.gpuanimator#5bf37118c412ce6f188340fe75661e54c0d91515",
     "com.novorizon.rtree": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.rtree#5bf37118c412ce6f188340fe75661e54c0d91515",
     "com.code-philosophy.hybridclr": "https://github.com/focus-creative-games/hybridclr_unity.git#6cadd24d101f4cbd00cd80190106f6621132d24d",
     "com.tuyoogame.yooasset": "https://github.com/tuyoogame/YooAsset.git?path=/Assets/YooAsset#4b6a8ca4064d7a59ba129acec8fecf134e86236e",
-    "com.novorizon.framework.all": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.all#5bf37118c412ce6f188340fe75661e54c0d91515",
+    "com.novorizon.framework.all": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.all#a286e08465a7e6a043443fa6f34748cd4812e182",
     "com.unity.modules.audio": "1.0.0",
     "com.unity.inputsystem": "1.11.2",
     "com.unity.purchasing": "5.5.0",

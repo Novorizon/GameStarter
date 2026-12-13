@@ -39,6 +39,12 @@ namespace Game.Editor
                     nameof(ClientAddressRule));
             }
 
+            const string atlasFolder = "Assets/Arts/Common/UI/Atlases";
+            if (AssetDatabase.IsValidFolder(atlasFolder))
+            {
+                changed |= ResourceCollectorSetup.SetGroup(package, "ClientUI", "ui", atlasFolder, nameof(PackSeparately), nameof(ClientAddressRule));
+            }
+
             foreach (string texture in new[] { "ExpeditionBackdrop", "ExpeditionBanner", "ExpeditionGlyphs" })
             {
                 changed |= ResourceCollectorSetup.SetGroup(
