@@ -6,8 +6,27 @@ internal static class Program
 {
     private static int passed;
 
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--test-crowd-maps")
+        {
+            var results = CrowdMapMatrix.Run(args[1], Console.WriteLine);
+            Environment.ExitCode = results.All(map => map.Methods.All(method => method.Correct)) ? 0 : 1;
+            return;
+        }
+
+        if (args.Length == 1 && args[0] == "--benchmark-navigation")
+        {
+            NavigationVerification.Benchmark();
+            return;
+        }
+
+        if (args.Length == 1 && args[0] == "--demo-navigation-crowd")
+        {
+            CrowdVerification.Run(showResults: true);
+            return;
+        }
+
         Check("same seed and commands produce the same result across tick batching", () =>
         {
             Equal(Run(1), Run(17));
@@ -161,7 +180,58 @@ internal static class Program
             config.Cards = config.Cards.Take(2).ToArray();
             Throws<ArgumentException>(() => new FightSession(config));
         });
+        Check("A* and flow fields find shortest walks through grass and report unreachable cells", NavigationVerification.CheckPaths);
+        Check("A* and flow field crowds spread around a target, fill gaps and queue in a narrow passage", () => CrowdVerification.Run(showResults: false));
+        Check("weighted A* and flow fields prefer roads and reach the circular target", NavigationVerification.CheckWeightedTarget);
+        Check("the battle advances model positions at authored speed and reaches the circle boundary", CheckBattleNavigation);
+        Check("road centering, speed following, bridge updates, opposing traffic and footprint clearance", NavigationModuleVerification.Run);
         Console.WriteLine("PASS " + passed + " pure C# tower-defense scenarios; no Unity or server execution.");
+    }
+
+    private static void CheckBattleNavigation()
+    {
+        var config = Tiny();
+        var map = NavigationVerification.LoadMap();
+        config.NavigationMap = map;
+        config.Objective = new BattleObjective(BattleObjectiveType.DefendBase, "Gate", 30);
+        config.BaseHealth = 300;
+        var entrance = map.GetCellCenter((2, 25));
+        config.Routes[0].Points = new[] { entrance, map.TargetCenter };
+        config.Enemies[0].SpeedPerTick = 125;
+        config.Waves[0].Groups[0].Count = 4;
+        var session = new FightSession(config);
+        True(session.StartNextWave());
+        session.Step();
+        Equal(1, session.Enemies.Count);
+        var first = session.Enemies[0].Position;
+        int firstDistance = Math.Abs(first.X - entrance.X) + Math.Abs(first.Y - entrance.Y);
+        True(firstDistance > 0 && firstDistance <= 125);
+        session.Step();
+        Equal(1, session.Enemies.Count);
+
+        var boundary = map.TargetBoundary.ToHashSet();
+        bool turnedInPlace = false;
+        for (int tick = 0; tick < 480 && session.Enemies.Count(enemy => enemy.AttackingBase) < 4; tick++)
+        {
+            var before = session.Enemies.ToDictionary(enemy => enemy.Id);
+            session.Step();
+            Equal(session.Enemies.Count, session.Enemies.Select(enemy => enemy.Position).Distinct().Count());
+            foreach (var enemy in session.Enemies)
+            {
+                True(map.TryGetCell(enemy.Position, out var cell) && map.IsWalkable(cell));
+                True(!enemy.AttackingBase || boundary.Contains(cell));
+                if (before.TryGetValue(enemy.Id, out var previous) && previous.FacingDegrees is int oldHeading && enemy.FacingDegrees is int heading)
+                {
+                    int turn = Math.Abs((heading - oldHeading + 540) % 360 - 180);
+                    True(turn <= 18);
+                    turnedInPlace |= turn > 0 && previous.Position.Equals(enemy.Position);
+                }
+            }
+        }
+
+        Equal(4, session.Enemies.Count(enemy => enemy.AttackingBase));
+        True(turnedInPlace);
+        True(session.BaseHp < config.BaseHealth);
     }
 
     private static string Run(int batch)

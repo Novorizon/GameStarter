@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Assets/Plugins/UnityPackages/tools/FrameworkServicesVerification/UI/UI.csproj" />
+    <Compile Include="../../Assets/Scripts/Game/HotUpdateManager.cs" />
+    <Compile Include="../../Assets/Scripts/Game/Startup/StartupSnapshot.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Boundaries.cs" />
+  </ItemGroup>
+</Project>

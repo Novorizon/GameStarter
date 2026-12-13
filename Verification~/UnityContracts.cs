@@ -60,10 +60,6 @@ namespace UnityEngine
         public static void ResetSingletonsForPlay()
         {
             var core = AppDomain.CurrentDomain.GetAssemblies().Single(assembly => assembly.GetName().Name == "Game.Framework.Core");
-            var state = core.GetType("Game.Framework.SingletonRuntimeState");
-            state.GetField("IsQuitting", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, false);
-            var epoch = state.GetField("Epoch", BindingFlags.Static | BindingFlags.NonPublic);
-            epoch.SetValue(null, (int)epoch.GetValue(null) + 1);
             core.GetType("Game.Framework.EditorStaticReset")?.GetMethod("RestoreDeclaredValues").Invoke(null, null);
         }
 
@@ -123,6 +119,21 @@ namespace UnityEngine
             remove
             {
             }
+        }
+    }
+
+    public sealed class PlayerPrefsException : Exception
+    {
+    }
+
+    public static class PlayerPrefs
+    {
+        private static readonly Dictionary<string, string> values = new Dictionary<string, string>();
+
+        public static string GetString(string key, string defaultValue) => values.TryGetValue(key, out var value) ? value : defaultValue;
+        public static void SetString(string key, string value) => values[key] = value;
+        public static void Save()
+        {
         }
     }
 
@@ -186,6 +197,9 @@ namespace UnityEngine
         {
             Exceptions.Add(value);
         }
+
+        public static void LogWarning(object value) => Log(value);
+        public static void LogError(object value) => Log(value);
     }
 
     public static class Time

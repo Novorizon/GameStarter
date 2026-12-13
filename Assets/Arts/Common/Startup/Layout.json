@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "widgets": [
+    {
+      "name": "Title",
+      "left": 0.25,
+      "bottom": 0.61,
+      "right": 0.75,
+      "top": 0.76,
+      "size": 72,
+      "text": "GameStarter",
+      "color": "#F5E8BD"
+    },
+    {
+      "name": "Subtitle",
+      "left": 0.25,
+      "bottom": 0.52,
+      "right": 0.75,
+      "top": 0.58,
+      "size": 24,
+      "text": "正在检查并准备游戏内容",
+      "color": "#F2E8CC"
+    },
+    {
+      "name": "ProgressTrack",
+      "left": 0.25,
+      "bottom": 0.25,
+      "right": 0.75,
+      "top": 0.278
+    },
+    {
+      "name": "Message",
+      "left": 0.25,
+      "bottom": 0.29,
+      "right": 0.68,
+      "top": 0.35,
+      "size": 23
+    },
+    {
+      "name": "Percent",
+      "left": 0.68,
+      "bottom": 0.29,
+      "right": 0.75,
+      "top": 0.35,
+      "size": 23,
+      "color": "#F5D686"
+    },
+    {
+      "name": "Hint",
+      "left": 0.25,
+      "bottom": 0.16,
+      "right": 0.75,
+      "top": 0.22,
+      "size": 19,
+      "text": "更新完成后自动进入登录界面",
+      "color": "#E6DEC2"
+    }
+  ]
+}

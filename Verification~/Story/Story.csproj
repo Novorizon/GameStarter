@@ -5,6 +5,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(FrameworkPackageRoot)/../com.novorizon.story/Runtime/*.cs" />
+    <Compile Include="../../Assets/Scripts/Framework/Story/Core/*.cs" />
   </ItemGroup>
 </Project>

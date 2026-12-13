@@ -13,39 +13,6 @@
       "embed": false
     },
     {
-      "id": "com.novorizon.audio",
-      "title": "音频管理",
-      "version": "0.2.0-preview.13",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.audio#5bf37118c412ce6f188340fe75661e54c0d91515",
-      "dependencies": [
-        "com.novorizon.framework"
-      ],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.data",
-      "title": "Luban 数据表",
-      "version": "0.2.0-preview.8",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.data#5bf37118c412ce6f188340fe75661e54c0d91515",
-      "dependencies": [
-        "com.novorizon.framework",
-        "com.code-philosophy.luban"
-      ],
-      "embed": false,
-      "description": "Excel 生成、二进制表加载与完整 Tables 快照查询，无需注册。",
-      "replaces": [
-        "com.novorizon.config"
-      ]
-    },
-    {
-      "id": "com.novorizon.diagnostics",
-      "title": "com.novorizon.diagnostics",
-      "version": "0.2.0-preview.2",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.diagnostics#5bf37118c412ce6f188340fe75661e54c0d91515",
-      "dependencies": [],
-      "embed": false
-    },
-    {
       "id": "com.novorizon.ecs",
       "title": "ECS",
       "version": "2.0.0-preview.19",
@@ -62,25 +29,10 @@
     {
       "id": "com.novorizon.framework",
       "title": "Framework",
-      "version": "0.18.0-preview.8",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework#5bf37118c412ce6f188340fe75661e54c0d91515",
+      "version": "0.18.0-preview.9",
+      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework#a286e08465a7e6a043443fa6f34748cd4812e182",
       "dependencies": [],
       "hidden": true,
-      "replaces": [],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.framework.hybridclr",
-      "title": "HybridCLR 封装",
-      "version": "0.2.0-preview.9",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.hybridclr#5bf37118c412ce6f188340fe75661e54c0d91515",
-      "dependencies": [
-        "com.novorizon.framework",
-        "com.code-philosophy.hybridclr"
-      ],
-      "setupType": "Game.Framework.HotUpdate.Editor.GameBuild",
-      "setupMethod": "Configure",
-      "description": "安装官方运行时并生成默认配置、热更程序集及入口；构建与导出统一使用 GameBuild 菜单。",
       "replaces": [],
       "embed": false
     },
@@ -97,12 +49,12 @@
       "embed": false
     },
     {
-      "id": "com.novorizon.framework.yooasset",
-      "title": "YooAsset 适配",
-      "description": "官方 YooAsset 2.3.18 与 Framework 共享资源适配。",
-      "replaces": [],
-      "version": "0.17.0-preview.2",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.framework.yooasset#5bf37118c412ce6f188340fe75661e54c0d91515",
+      "id": "com.novorizon.framework.resources",
+      "title": "Resources",
+      "description": "基于 YooAsset 2.3.18 的资源加载、下载与场景管理。",
+      "replaces": ["com.novorizon.framework.yooasset"],
+      "version": "0.18.0-preview.1",
+      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Standalone/com.novorizon.framework.resources#a286e08465a7e6a043443fa6f34748cd4812e182",
       "dependencies": [
         "com.novorizon.framework",
         "com.tuyoogame.yooasset"
@@ -134,26 +86,6 @@
       "embed": false
     },
     {
-      "id": "com.novorizon.input",
-      "title": "com.novorizon.input",
-      "version": "0.1.0-preview.13",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.input#5bf37118c412ce6f188340fe75661e54c0d91515",
-      "dependencies": [
-        "com.novorizon.framework"
-      ],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.localization",
-      "title": "com.novorizon.localization",
-      "version": "0.3.0-preview.2",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.localization#5bf37118c412ce6f188340fe75661e54c0d91515",
-      "dependencies": [
-        "com.novorizon.framework"
-      ],
-      "embed": false
-    },
-    {
       "id": "com.novorizon.rtree",
       "title": "RTree",
       "version": "1.0.0-preview.3",
@@ -161,16 +93,6 @@
       "dependencies": [],
       "description": "六种空间索引各自一个目录，共用一个包与程序集。",
       "replaces": [],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.story",
-      "title": "com.novorizon.story",
-      "version": "0.1.0-preview.2",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.story#5bf37118c412ce6f188340fe75661e54c0d91515",
-      "dependencies": [
-        "com.novorizon.framework"
-      ],
       "embed": false
     },
     {
@@ -199,58 +121,6 @@
       "version": "1.2.0",
       "source": "https://github.com/focus-creative-games/luban_unity.git#061314200e2f03307c4d90b448e1de7b85431905",
       "dependencies": [],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.payments",
-      "title": "Novorizon Payments",
-      "version": "0.1.0-preview.3",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.payments#0329061309bd2113b17aabbcf41777e5cbdf00bb",
-      "dependencies": [
-        "com.novorizon.framework"
-      ],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.ads",
-      "title": "Novorizon Ads",
-      "version": "0.1.0-preview.2",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.ads#4ebef06437166d59bc8841b89f53c5ee140448e8",
-      "dependencies": [
-        "com.novorizon.framework"
-      ],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.auth",
-      "title": "Novorizon Auth",
-      "version": "0.1.0-preview.2",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.auth#4ebef06437166d59bc8841b89f53c5ee140448e8",
-      "dependencies": [
-        "com.novorizon.framework"
-      ],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.analytics",
-      "title": "Novorizon Analytics",
-      "version": "0.1.0-preview.1",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.analytics#4ebef06437166d59bc8841b89f53c5ee140448e8",
-      "dependencies": [
-        "com.novorizon.framework"
-      ],
-      "embed": false
-    },
-    {
-      "id": "com.novorizon.firebase",
-      "title": "Novorizon Firebase",
-      "version": "0.1.0-preview.2",
-      "source": "https://github.com/Novorizon/UnityPackages.git?path=/Packages/com.novorizon.firebase#4ebef06437166d59bc8841b89f53c5ee140448e8",
-      "dependencies": [
-        "com.novorizon.framework",
-        "com.novorizon.auth",
-        "com.novorizon.analytics"
-      ],
       "embed": false
     }
   ]

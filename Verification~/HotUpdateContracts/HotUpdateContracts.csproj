@@ -8,8 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Unity/Unity.csproj" />
-    <Compile Include="$(HotUpdatePackageRoot)/Runtime/Contracts/IGameModule.cs" Link="IGameModule.cs" />
-    <Compile Include="$(HotUpdatePackageRoot)/Runtime/UpdateSettings.cs" Link="UpdateSettings.cs" />
+    <Compile Include="../../Assets/Scripts/Framework/HotUpdate/Contracts/IGame.cs" Link="IGame.cs" />
+    <Compile Include="$(HotUpdatePackageRoot)/Runtime/HotUpdateSettings.cs" Link="HotUpdateSettings.cs" />
     <Compile Include="$(HotUpdatePackageRoot)/Runtime/Release/ReleaseManifest.cs" Link="ReleaseManifest.cs" />
   </ItemGroup>
 </Project>

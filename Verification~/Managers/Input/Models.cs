@@ -9,10 +9,12 @@ namespace Game.Framework.Input
 {
     public sealed class InputManager : Singleton<InputManager>, IDisposable
     {
-        public bool Initialized
+        public static bool Initialized => TryGetInstance(out var current) && current.configured;
+
+        private bool configured
         {
             get;
-            private set;
+            set;
         }
 
         public UnityEngine.InputSystem.InputActionAsset Source
@@ -36,18 +38,18 @@ namespace Game.Framework.Input
         {
             Source = source;
             InitialMap = initialMap;
-            Initialized = true;
+            configured = true;
             ManagerContracts.Calls.Add("input");
         }
 
         private string bindings = "";
-        public string SaveBindingOverrides() => bindings;
-        public void LoadBindingOverrides(string value) => bindings = value;
-        public Task<string> RebindAsync(string action, int index, CancellationToken token = default)
+        public static string SaveBindingOverrides() => Instance.bindings;
+        public static void LoadBindingOverrides(string value) => Instance.bindings = value;
+        public static Task<string> RebindAsync(string action, int index, CancellationToken token = default)
         {
             token.ThrowIfCancellationRequested();
-            bindings = "test-binding";
-            return Task.FromResult(bindings);
+            Instance.bindings = "test-binding";
+            return Task.FromResult(Instance.bindings);
         }
 
         public void Dispose()

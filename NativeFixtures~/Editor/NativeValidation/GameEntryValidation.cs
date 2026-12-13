@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using Game.Framework.Event;
 using Game.Framework.Timing;
 using Game.HotUpdate.Client;
@@ -20,16 +19,18 @@ namespace Game.Editor
         private const string Output = "Artifacts/NativeValidation/entry-module.json";
         private static readonly ResourceMode[] Modes = { ResourceMode.Online, ResourceMode.Offline };
         private static readonly List<RunResult> runs = new List<RunResult>();
-        private static readonly FieldInfo ModuleField = typeof(GameEntry).GetField("hotUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        internal static StartupSnapshot ReadStartup(GameEntry entry) =>
+            HotUpdateManager.IsInitialized ? HotUpdateManager.ReadStartup() : default;
+
         private static GameEntry entry;
-        private static object previousModule;
         private static PlayerHubView previousView;
         private static Result result;
         private static bool previousOptionsEnabled;
         private static EnterPlayModeOptions previousOptions;
         private static bool optionsCaptured;
         private static bool switchesCaptured;
-        private static bool originalInitialize;
+        private static bool originalEnableHotUpdate;
         private static bool originalSimulation;
         private static int originalMode;
         private static int entryId;
@@ -45,10 +46,6 @@ namespace Game.Editor
         private static bool exited;
         private static string stage;
         private static string failure;
-        private static StartupScreen progressProbe;
-        private static ProgressSource progressSource;
-        private static int progressPhase;
-        private static int progressFrame;
 
         public static void Run()
         {
@@ -65,8 +62,6 @@ namespace Game.Editor
             entry = null;
             previousModule = null;
             previousView = null;
-            progressProbe = null;
-            progressPhase = 0;
             failure = null;
             runIndex = 0;
             runs.Clear();
@@ -84,7 +79,6 @@ namespace Game.Editor
         private static void Begin()
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Start entry validation in Edit Mode.");
-            Require(ModuleField != null, "GameEntry.hotUpdate field is missing; update the lifecycle probe.");
             previousOptionsEnabled = EditorSettings.enterPlayModeOptionsEnabled;
             previousOptions = EditorSettings.enterPlayModeOptions;
             optionsCaptured = true;
@@ -108,7 +102,7 @@ namespace Game.Editor
             entry = entries[0];
             entryId = entry.GetInstanceID();
             var serialized = new SerializedObject(entry);
-            originalInitialize = Property(serialized, "initializeHotUpdate").boolValue;
+            originalEnableHotUpdate = Property(serialized, "enableHotUpdate").boolValue;
             originalSimulation = Property(serialized, "simulateResourcesInEditor").boolValue;
             originalMode = Property(serialized, "resourceMode").intValue;
             switchesCaptured = true;
@@ -123,7 +117,7 @@ namespace Game.Editor
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Mode switches must be changed in Edit Mode.");
             RequireSameEntry();
             var serialized = new SerializedObject(entry);
-            Property(serialized, "initializeHotUpdate").boolValue = true;
+            Property(serialized, "enableHotUpdate").boolValue = true;
             Property(serialized, "simulateResourcesInEditor").boolValue = true;
             Property(serialized, "resourceMode").intValue = (int)Modes[runIndex];
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -195,15 +189,10 @@ namespace Game.Editor
             }
 
             Require(ReferenceEquals(active, entry), "The singleton selected another Entry instead of resuming the retained component.");
-            Require(entry.State != StartupState.Failed, entry.StartupMessage);
-            if (entry.State != StartupState.Ready)
+            var startup = ReadStartup(entry);
+            Require(!startup.Failed, startup.Message);
+            if (!startup.Ready)
             {
-                return;
-            }
-
-            if (progressProbe != null)
-            {
-                PollProgressProbe();
                 return;
             }
 
@@ -220,24 +209,6 @@ namespace Game.Editor
                 return;
             }
 
-            if (runIndex == 0 && !result.startupProgressVerified)
-            {
-                progressSource = new ProgressSource
-                {
-                    Snapshot = new StartupSnapshot
-                    {
-                        Downloading = true,
-                        Fraction = .90f,
-                        CompletedBytes = 25 * 1048576L,
-                        TotalBytes = 100 * 1048576L
-                    }
-                };
-                progressProbe = StartupScreen.Open(progressSource);
-                progressPhase = 1;
-                progressFrame = Time.frameCount;
-                return;
-            }
-
             if (readyAt == 0)
             {
                 readyAt = EditorApplication.timeSinceStartup;
@@ -250,8 +221,7 @@ namespace Game.Editor
                 return;
             }
 
-            object module = ModuleField.GetValue(entry);
-            Require(module != null && !ReferenceEquals(module, previousModule), "Each retained Entry lifetime must create a fresh hot-update module.");
+            Require(HotUpdateManager.IsInitialized, "Each retained Entry lifetime must initialize the hot-update service.");
             var views = UnityEngine.Object.FindObjectsOfType<PlayerHubView>(true);
             Require(views.Length == 1 && views[0].gameObject.activeInHierarchy, "Ready Entry must own exactly one active player page.");
             var view = views[0];
@@ -272,7 +242,6 @@ namespace Game.Editor
             run.viewInstanceId = view.GetInstanceID();
             run.freshModule = true;
             run.sameEntry = true;
-            previousModule = module;
             previousView = view;
             if (runIndex == 0)
             {
@@ -282,38 +251,6 @@ namespace Game.Editor
             stage = "waiting-shutdown";
             stopRequested = EditorApplication.timeSinceStartup;
             EditorApplication.isPlaying = false;
-        }
-
-        private static void PollProgressProbe()
-        {
-            if (Time.frameCount - progressFrame < 3)
-            {
-                return;
-            }
-
-            var percent = progressProbe.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Percent");
-            if (progressPhase == 1)
-            {
-                Require(percent.text == "25%", "Download UI did not use the actual byte fraction.");
-                Directory.CreateDirectory(Path.GetDirectoryName(Output));
-                ScreenCapture.CaptureScreenshot("Artifacts/NativeValidation/startup-download-probe.png");
-                progressPhase = 2;
-                progressFrame = Time.frameCount;
-                return;
-            }
-
-            if (progressPhase == 2)
-            {
-                progressSource.Snapshot = new StartupSnapshot { Fraction = .60f, Message = "载入玩家页面" };
-                progressPhase = 3;
-                progressFrame = Time.frameCount;
-                return;
-            }
-
-            Require(percent.text == "60%", "Normal startup UI did not use the reported step fraction.");
-            progressProbe.Dispose();
-            progressProbe = null;
-            result.startupProgressVerified = true;
         }
 
         private static void PollShutdown()
@@ -330,10 +267,7 @@ namespace Game.Editor
                 return;
             }
 
-            var remaining = UnityEngine.Object.FindObjectsOfType<GameEntry>(true);
-            Require(
-                remaining.All(value => ModuleField.GetValue(value) == null && value.State == StartupState.NotStarted),
-                "Stopping Play retained Entry module/state.");
+            Require(!HotUpdateManager.IsInitialized, "Stopping Play retained an initialized hot update manager.");
             runs[runIndex].entryDestroyedOnStop = entry == null;
             Require(previousView == null, "The preceding native prototype component survived stopping Play.");
             Require(UnityEngine.Object.FindObjectsOfType<PlayerHubView>(true).Length == 0, "A prototype view survived stopping Play.");
@@ -353,7 +287,6 @@ namespace Game.Editor
             result.readyAndShutdown = result.runs == 2;
             result.sameEntryRetained = false;
             result.freshModules = runs.All(run => run.freshModule);
-            Require(result.startupProgressVerified, "Startup/download progress presentation was not verified.");
             Require(result.startupThemeCacheVerified, "The second startup did not verify the cached layout.");
             Finish(true, "Two real Play sessions verified fresh modules, TMP views and central shutdown; Bootstrap was reopened between rounds.");
         }
@@ -442,8 +375,6 @@ namespace Game.Editor
 
         private static void Exit()
         {
-            progressProbe?.Dispose();
-            progressProbe = null;
             if (exited)
             {
                 return;
@@ -475,7 +406,7 @@ namespace Game.Editor
                         RestoreSceneEntry();
                     }
                     var serialized = new SerializedObject(entry);
-                    Property(serialized, "initializeHotUpdate").boolValue = originalInitialize;
+                    Property(serialized, "enableHotUpdate").boolValue = originalEnableHotUpdate;
                     Property(serialized, "simulateResourcesInEditor").boolValue = originalSimulation;
                     Property(serialized, "resourceMode").intValue = originalMode;
                     serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -494,12 +425,6 @@ namespace Game.Editor
             EditorApplication.Exit(result.success ? 0 : 1);
         }
 
-        private sealed class ProgressSource : IStartupProgressSource
-        {
-            internal StartupSnapshot Snapshot;
-            public StartupSnapshot ReadStartup() => Snapshot;
-        }
-
         [Serializable]
         private sealed class Result
         {
@@ -511,7 +436,6 @@ namespace Game.Editor
             public int runs;
             public bool disableReloads;
             public bool readyAndShutdown;
-            public bool startupProgressVerified;
             public bool startupThemeCacheVerified;
             public string[] modes;
             public bool sameEntryRetained;

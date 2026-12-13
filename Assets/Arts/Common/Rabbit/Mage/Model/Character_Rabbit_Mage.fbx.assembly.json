@@ -1,0 +1,26 @@
+{
+  "weaponSourceModel": "Assets/Arts/Modle/HeroSources/Weapons/SkyMysteryStaff/Weapon_Sky_Mystery_Staff.fbx",
+  "authoringScene": "Assets/Arts/Modle/HeroSources/Characters/Rabbit/Mage/Authoring~/Character_RabbitMage.blend",
+  "modelId": "RabbitMage",
+  "weaponId": "SkyMysteryStaff",
+  "animationProfileId": "RabbitMage",
+  "bone": "mixamorig:RightHand",
+  "matrix": [
+    1.703363522387251,
+    0.6744959477003126,
+    0.7381570710831222,
+    -0.685892784514317,
+    0.6844334758512457,
+    0.27649413512985854,
+    -1.8320397980695762,
+    -0.10740558156520053,
+    -0.7289523176848887,
+    1.835721621550588,
+    0.004719855026838582,
+    1.2060229242933609,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+  ]
+}

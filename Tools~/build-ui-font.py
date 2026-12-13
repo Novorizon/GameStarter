@@ -22,9 +22,9 @@ def main():
                 chars.add(bytes([first, second]).decode('gb2312'))
             except UnicodeDecodeError:
                 pass
-    for file in (ROOT / 'Assets/HotUpdate/TowerDefense').rglob('*.cs'):
+    for file in (ROOT / 'Assets/Scripts/HotGame/TowerDefense').rglob('*.cs'):
         chars.update(file.read_text())
-    for file in (ROOT / 'Config/Luban/Data').glob('*.xlsx'):
+    for file in (ROOT / 'Data/Luban/Data').glob('*.xlsx'):
         for row in load_workbook(file, read_only=True).active.iter_rows(values_only=True):
             for value in row:
                 if isinstance(value, str):
@@ -44,7 +44,7 @@ def main():
     cff.fontNames = ['TowerDefenseUI-Regular']
     cff.topDictIndex[0].FamilyName = 'Tower Defense UI'
     cff.topDictIndex[0].FullName = 'Tower Defense UI Regular'
-    output = ROOT / 'Assets/GameAssets/TowerDefense/Fonts/TowerDefenseUI.otf'
+    output = ROOT / 'Assets/Arts/TowerDefense/Fonts/TowerDefenseUI.otf'
     font.save(output)
     print('Saved', output, 'with current business text; rerun Unity Prepare TMP Font before publishing.')
 

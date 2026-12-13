@@ -35,9 +35,9 @@ stateDiagram-v2
 
 ## 当前领域配置与后续拆表
 
-战斗 schema 对应 8 个 Excel 输入和 `cfg.Tables` 下的 `TbTd...` 表。客户端 schema 定义主题、旅程任务、玩家等级、营地等级和营地任务。加上 Example 共 14 张表。正式关卡读取 Luban 表与对应地图 JSON。 [战斗 schema](../../Config/Luban/Defines/towerdefense.xml) [客户端 schema](../../Config/Luban/Defines/client.xml) [营地配置与存档](../Game/IslandCamp.zh-CN.md)
+战斗 schema 对应 8 个 Excel 输入和 `cfg.Tables` 下的 `TbTd...` 表。客户端 schema 定义主题、旅程任务、玩家等级、营地等级和营地任务。统一配置也包含 Example 和翻译表，共 15 张表。正式关卡读取 Luban 表与对应地图 JSON。 [战斗 schema](../../Data/Luban/Defines/towerdefense.xml) [客户端 schema](../../Data/Luban/Defines/client.xml) [营地配置与存档](../Game/IslandCamp.zh-CN.md)
 
-单路线关卡可在地图 JSON 中用 `routePoints` 保存与底图对齐的关卡坐标。多路线关卡按 Luban 的 `stageId`、`routeId` 和 `sequence` 组合。首末坐标分别对应出生位置和关卡目标。地图 JSON 的 `towerPlacement` 保存建造范围、道路半宽和禁建区域，用于生成塔位。 [关卡配置读取](../../Assets/HotUpdate/TowerDefense/Data/TowerDefenseMapObjectives.cs)
+单路线关卡可在地图 JSON 中用 `routePoints` 保存与底图对齐的关卡坐标。多路线关卡按 Luban 的 `stageId`、`routeId` 和 `sequence` 组合。首末坐标分别对应出生位置和关卡目标。地图 JSON 的 `towerPlacement` 保存建造范围、道路半宽和禁建区域，用于生成塔位。 [关卡配置读取](../../Assets/Scripts/HotGame/TowerDefense/Data/TowerDefenseMapObjectives.cs)
 
 | 已有表 / bean | 主键和关系 | 关键字段 |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ BattleBriefing 为准备页汇总全场敌军名册和数量，并为战场显�
 | 静态战斗定义 | Luban → 热更生成代码及二进制 → YooAsset | 随发行版本绑定；一次战斗锁定版本；客户端表不能决定最终经济奖励 |
 | 局内运行状态 | `FightSession` | 只在当前局使用；塔实例、怪物实例、金币、选卡记录和模拟 tick 不回写静态表 |
 | 玩家档案 | 服务器；客户端缓存只作显示 | 货币、付费物品、解锁、体力和进度以服务器为准 |
-| 本地偏好 | 现有 `GameSettings` / `LocalStorageManager` | 音量、画质、输入绑定和界面偏好；不得当作账号凭证或经济账本 |
+| 本地偏好 | 现有 `GameSettings` / `LocalStorage` | 音量、画质、输入绑定和界面偏好；不得当作账号凭证或经济账本 |
 | 断点快照 | 版本化局内存档及服务器恢复策略 | 包含 runId、seed、配置版本、命令日志/快照版本；是否可领取奖励需服务器确认 |
 
 Luban 导出阶段应校验重复主键、失效外键、空路线、越界建造点、负费用、零攻击间隔、不可结束波次、抽卡空池和资源地址不存在。客户端加载时仍做结构校验并报告关卡 ID/表 ID；失败时回到可恢复界面，不带着半套配置开始战斗。

@@ -33,7 +33,7 @@ case "$phase" in
     ;;
 esac
 fixture="$project/NativeFixtures~/Editor/NativeValidation"
-staged="$project/Assets/Game/Editor/NativeValidation"
+staged="$project/Assets/Scripts/Editor/NativeValidation"
 lock="$project/Temp/UnityLockfile"
 if [[ -e "$lock" ]]; then
   printf 'Unity is open in %s. Use a separate, closed checkout for native validation.\n' "$project" >&2

@@ -2,16 +2,20 @@
 
 ## GameStarter 当前接入
 
-营地加载后，可选启动游戏服务器会话。旅人档案展示登录返回的玩家 ID 和服务器旧进度，刷新按钮用于重新读取或断线后手动连接。本地营地、战绩与奖励继续使用自己的档案。资源热更新的 Online/Offline 开关与这条业务连接独立。
+游戏 TCP 地址和端口由 `Assets/Scripts/HotGame/Network/HotGame.Network.cs` 的 `HotGame.CreateNetworkConfig` 集中配置在 `NetworkConfig` 中，当前为 `15000.top:22370`。资源 CDN 地址由启动场景的 `GameEntry.resourceCdnUrl` 提供。`HotGame.InitializeAsync` 在打开登录页前读取联调密钥。未提供密钥时保留离线启动，跳过网络初始化和通知注册。取得密钥后，用对应配置调用 `NetworkManager.Initialize`，成功后调用 `NetworkHandlers.Register()`。这个阶段不建立连接。配置无效时启动失败，具体原因见开发日志。旅人档案展示登录返回的玩家 ID 和服务器旧进度，刷新按钮用于重新读取或断线后手动连接。本地营地、战绩与奖励继续使用自己的档案。资源热更新的 Online/Offline 开关与这条业务连接独立。
 
-当前使用 [GameServer 97538a1 的协议](https://github.com/Novorizon/GameServer/blob/97538a12b7907fb8c7f2a6f723936ade9928d74d/protos/game.proto)。客户端根据协议生成所需 Protobuf 类型，经 SDK 配置 AES-GCM、首次鉴权和鉴权后心跳。只调用 Login 和 ProgressRead。此前独立 Windows Unity 探针在阿里云压测端点通过了这两项与心跳，当前游戏入口的接线另行记录验收。
+当前使用 [GameServer 97538a1 的协议](https://github.com/Novorizon/GameServer/blob/97538a12b7907fb8c7f2a6f723936ade9928d74d/protos/game.proto)。客户端根据协议生成所需 Protobuf 类型，经 SDK 配置 AES-GCM。`ClientFlow` 调用 `NetworkManager.ConnectAsync` 建立 TCP 连接，通过 `NetworkManager.RequestAsync<LoginResponse>((int)MessageId.Login, login, token)` 发送 Login，并在登录成功后请求 ProgressRead。心跳由 `NetworkManager` 定时发送。此前独立 Windows Unity 探针在阿里云压测端点通过了登录、读进度和心跳，当前游戏入口的接线另行记录验收。
 
-从启动 Unity 或 Player 的进程环境注入以下参数。缺少服务器配置时，游戏可继续使用本地档案。
+客户端的业务消息编号统一定义在 `Assets/Scripts/HotGame/Protocol/GameServerRead.proto` 的 `MessageId` 枚举里。枚举、Protobuf 消息和公告事件扩展都由 `Game.HotUpdate` 编译。业务直接调用 `NetworkManager`。传入消息编号时使用 `(int)MessageId.Login` 这样的显式转换，枚举值不会装箱。成员以 `MESSAGE_ID_` 开头，已接入的消息编号与服务端 `game.proto` 对齐。修改定义后用 `protoc` 重新生成 C#，将生成文件包含在同一次代码热更中。首次由主包迁入热更程序集时，需要为目标平台重新生成 HybridCLR 产物并验证配套 Player。
+
+全局推送在 `Assets/Scripts/HotGame/Network/NetworkHandlers.cs` 的 `Register()` 中登记。服务器公告 `ServerNotice`（2100000001）由主线程回调转发至 `EventManager`，业务可用 `EventManager.Subscribe<MessageId, ServerNotice>(MessageId.ServerNotice, OnServerNotice)` 订阅并在退出时释放句柄。重连和切服保留全局订阅。`HotGame.Shutdown` 先释放 IAP，再由 `NetworkManager.Release()` 清理网络订阅。普通请求的回复在发起请求处处理。
+
+`IapManager` 通过 `NetworkManager.RequestAsync` 在共享连接上发送 `IapVerify`，消息号为 `2000000006`。生产内购入口和 GameServer 的验单处理器待接入。
+
+本地联调从启动进程读取以下凭据。移动端正式发行需要接入运行时密钥和登录凭据来源。
 
 | 环境变量 | 用途 |
 | --- | --- |
-| `GAMESTARTER_SERVER_HOST` | 游戏 TCP 域名或 IP。现有阿里云压测端点为 `15000.top` |
-| `GAMESTARTER_SERVER_PORT` | TCP 端口，默认 `22370` |
 | `GAMESTARTER_SERVER_DEVICE_ID` | 与专用游戏账号和 JWT 匹配的设备标识 |
 | `GAMESTARTER_SERVER_ACCESS_TOKEN` | 由可信认证方签发的短期 JWT。游戏在每次连接鉴权时向提供方取票，当前提供方读取进程环境 |
 | `GAMESTARTER_SERVER_AES_KEY_BASE64` | 对应实例的 32 字节通信密钥，Base64 编码 |
@@ -74,7 +78,7 @@ export GAMESERVER_Networking__Port=22370
 | 登录 | LoginRequest 是 device_id + access_token；AccountService 验 JWT 的 device/player 与已有账号一致，不自动创建账号或签发 token |
 | JWT | 由可信服务端发行；现有验证检查 issuer、audience、sub、device、iat、exp。JWT 签名密钥留在可信服务端，不进入客户端或 Git |
 | 心跳 | 消息 1 需要先鉴权，不能拿未登录心跳当匿名健康检查 |
-| 客户端接线 | 使用真实 Protobuf 生成类和 NetworkManager 鉴权回调；首次 Initialize 前配置，不在已初始化后补写登录回调 |
+| 客户端接线 | `ClientFlow` 通过 `NetworkManager.RequestAsync` 发送 Protobuf 登录请求。登录失败时断开连接 |
 
 压测实例的部署版本、AES-GCM 模式与帧长已核对。启动时需要该环境的通信参数和匹配的 device/JWT。正式身份服务的签发、刷新和撤销契约仍待定。
 
@@ -99,6 +103,14 @@ export GAMESERVER_Networking__Port=22370
 
 单人首版不逐攻击、逐怪联网。正式奖励若要求可信复演，需要日志本体、明确命令格式/版本和服务器一致实现；只传 seed、成绩或 SHA256 无法证明合法胜利。没有复演前可以联调协议与事务，但不能宣称已经具备正式防作弊。
 
+### 内购账号标识
+
+- GameServer 创建玩家账号时生成独立的随机 GUID，与 `player_id` 一起保存，并为该字段设置唯一约束。已有账号缺少该值时补齐一次，之后跨登录、重启和设备复用同一个 GUID。
+- GameServer 在登录成功响应中返回该 GUID。客户端读入 `accountToken`，用于发起 Apple App Store 或 Google Play 的购买。
+- GameServer 验单时，以已认证玩家的 `player_id` 查询保存的 GUID，再与商店验单结果中的账号标识核对归属。
+
+该设计已确定。账号字段的存储、存量补齐、登录响应和 GameServer 验单处理均待实现。
+
 ## 客户端接入顺序
 
 1. 完成可信认证服务接入，补齐账号切换和令牌续期。
@@ -106,4 +118,4 @@ export GAMESERVER_Networking__Port=22370
 3. 冻结六波命令和复演样例，再接开局票据、结算日志及按局查询。页面根据回执显示待确认或正式奖励。
 4. 接营地升级、手记领取和影响解锁的剧情标记，分别处理幂等、过期与响应丢失。
 
-网络业务由客户端会话和业务适配层负责，GameEntry 与 HotGame 继续负责启动和装配。
+`HotGame` 负责网络初始化和释放。历史示例 `ClientFlow` 只使用共享连接登录和读取进度。

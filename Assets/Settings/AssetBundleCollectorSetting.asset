@@ -26,16 +26,16 @@ MonoBehaviour:
     IgnoreRuleName: NormalIgnoreRule
     Groups:
     - GroupName: GameStarterData
-      GroupDesc: Generated Luban table binaries and manifest
+      GroupDesc: Table binaries and manifests
       AssetTags: data
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/GameAssets/Data/Luban
-        CollectorGUID: 8a6fbd1888024c898d35cf887c9b970f
+      - CollectPath: Assets/Datas
+        CollectorGUID: cb7992a52bbc459bac566d94d44ce265
         CollectorType: 0
-        AddressRuleName: GameDataAddressRule
+        AddressRuleName: AddressDisable
         PackRuleName: PackDirectory
-        FilterRuleName: GameDataFilterRule
+        FilterRuleName: CollectAll
         AssetTags: data
         UserData: 
     - GroupName: GameStarterCode
@@ -56,7 +56,7 @@ MonoBehaviour:
       AssetTags: maps
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/GameAssets/TowerDefense/Art/Map.png
+      - CollectPath: Assets/Arts/TowerDefense/Art/Map.png
         CollectorGUID: 90c193a2a91f4e699e739f82a196b28d
         CollectorType: 0
         AddressRuleName: TowerDefenseAddressRule
@@ -64,7 +64,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/TowerDefense/Art/Sluice.png
+      - CollectPath: Assets/Arts/TowerDefense/Art/Sluice.png
         CollectorGUID: 2280b39fdbea4aae82270238451ae4a2
         CollectorType: 0
         AddressRuleName: TowerDefenseAddressRule
@@ -72,7 +72,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/TowerDefense/Art/Ridge.png
+      - CollectPath: Assets/Arts/TowerDefense/Art/Ridge.png
         CollectorGUID: 4c29303fb8fb440799251a9dad1f2d6c
         CollectorType: 0
         AddressRuleName: TowerDefenseAddressRule
@@ -80,7 +80,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/TowerDefense/Art/Lighthouse.png
+      - CollectPath: Assets/Arts/TowerDefense/Art/Lighthouse.png
         CollectorGUID: 2a0b37b28b8f4b23bd76aa0cb18ee693
         CollectorType: 0
         AddressRuleName: TowerDefenseAddressRule
@@ -88,7 +88,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/TowerDefense/Art/PondTerrace.png
+      - CollectPath: Assets/Arts/TowerDefense/Art/PondTerrace.png
         CollectorGUID: 2f4691285ada496f9fb40449a0e9a8c5
         CollectorType: 0
         AddressRuleName: TowerDefenseAddressRule
@@ -96,7 +96,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/TowerDefense/Art/CliffCrossing.png
+      - CollectPath: Assets/Arts/TowerDefense/Art/CliffCrossing.png
         CollectorGUID: b80765f45e794d369509e87ca36b59e6
         CollectorType: 0
         AddressRuleName: TowerDefenseAddressRule
@@ -104,7 +104,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/TowerDefense/Art/WaterfallRidge.png
+      - CollectPath: Assets/Arts/TowerDefense/Art/WaterfallRidge.png
         CollectorGUID: 85a8761c78a74d88bdceb58a39658bbc
         CollectorType: 0
         AddressRuleName: TowerDefenseAddressRule
@@ -112,7 +112,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/TowerDefense/Art/TwinApproach.png
+      - CollectPath: Assets/Arts/TowerDefense/Art/TwinApproach.png
         CollectorGUID: 7f1ca84285b1483184a132c4c3299d5f
         CollectorType: 0
         AddressRuleName: TowerDefenseAddressRule
@@ -138,7 +138,7 @@ MonoBehaviour:
       AssetTags: ui
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/GameAssets/Common/UI/Icons.png
+      - CollectPath: Assets/Arts/Common/UI/Icons.png
         CollectorGUID: ebf9157f72494c27943d06238e5160e1
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -146,7 +146,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/UI/Panel.png
+      - CollectPath: Assets/Arts/Common/UI/Panel.png
         CollectorGUID: 6fd828ae53c44f1087e6db1e0953e9f7
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -154,7 +154,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/UI/Avatar.png
+      - CollectPath: Assets/Arts/Common/UI/Avatar.png
         CollectorGUID: 6ce694bfc5d54105a13b8e30b0c5ef5f
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -162,7 +162,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/Startup/Background.bytes
+      - CollectPath: Assets/Arts/Common/Startup/Background.bytes
         CollectorGUID: da35bece6db24f78b6a04f92dbb1e622
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -170,7 +170,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/Startup/Layout.json
+      - CollectPath: Assets/Arts/Common/Startup/Layout.json
         CollectorGUID: 13b74e1bcede4c34bee0e7e2154a8111
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -178,7 +178,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/UI/BattleHud.png
+      - CollectPath: Assets/Arts/Common/UI/BattleHud.png
         CollectorGUID: b2364b09e19345229e86d58fc4614d0d
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -186,7 +186,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/UI/AvatarShore.png
+      - CollectPath: Assets/Arts/Common/UI/AvatarShore.png
         CollectorGUID: 266a7da746a047519999e606e33be017
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -194,7 +194,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/UI/AvatarEmber.png
+      - CollectPath: Assets/Arts/Common/UI/AvatarEmber.png
         CollectorGUID: 6fcc61f23b26438b91c47c6bcf7e3892
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -202,7 +202,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/UI/CampHud.png
+      - CollectPath: Assets/Arts/Common/UI/CampHud.png
         CollectorGUID: 06a58dd1ffdd4ba58b7994e5ae507e8e
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -215,7 +215,7 @@ MonoBehaviour:
       AssetTags: fonts
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/GameAssets/Common/Fonts/GameUI.asset
+      - CollectPath: Assets/Arts/Common/Fonts/GameUI.asset
         CollectorGUID: 2db005800a75d85d9a1b61a0e17c7939
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -223,7 +223,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/Fonts/BattleHudMedium.asset
+      - CollectPath: Assets/Arts/Common/Fonts/BattleHudMedium.asset
         CollectorGUID: 98c97b957a8698a4884854d11f8294f9
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -231,7 +231,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/Fonts/BattleHudBold.asset
+      - CollectPath: Assets/Arts/Common/Fonts/BattleHudBold.asset
         CollectorGUID: 6d7eeaf6e0767b74f82ec1bbeb679ba8
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -244,7 +244,7 @@ MonoBehaviour:
       AssetTags: maps
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/GameAssets/Camp/Art/Island.png
+      - CollectPath: Assets/Arts/Camp/Art/Island.png
         CollectorGUID: dfa997b7ff0146fe852a486b3d661ca0
         CollectorType: 0
         AddressRuleName: CampAddressRule
@@ -286,7 +286,7 @@ MonoBehaviour:
       AssetTags: rendering
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/GameAssets/Common/Rendering/WorldLit.mat
+      - CollectPath: Assets/Arts/Common/Rendering/WorldLit.mat
         CollectorGUID: f5e141cca192940a693d67e7a1452de2
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -294,7 +294,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/Rendering/WorldSprite.mat
+      - CollectPath: Assets/Arts/Common/Rendering/WorldSprite.mat
         CollectorGUID: 15de7b4d4541cd4c297cbbf5a1305abd
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -307,7 +307,7 @@ MonoBehaviour:
       AssetTags: ui
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/GameAssets/Common/UI/ExpeditionBackdrop.png
+      - CollectPath: Assets/Arts/Common/UI/ExpeditionBackdrop.png
         CollectorGUID: 0c932764f8ea43759668585cb9579942
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -315,7 +315,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/UI/ExpeditionBanner.png
+      - CollectPath: Assets/Arts/Common/UI/ExpeditionBanner.png
         CollectorGUID: 8e0cada612134c068c0176026b4c81b5
         CollectorType: 0
         AddressRuleName: ClientAddressRule
@@ -323,8 +323,34 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-      - CollectPath: Assets/GameAssets/Common/UI/ExpeditionGlyphs.png
+      - CollectPath: Assets/Arts/Common/UI/ExpeditionGlyphs.png
         CollectorGUID: cf5d625789be451a9e46cde2e6480607
+        CollectorType: 0
+        AddressRuleName: ClientAddressRule
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags: 
+        UserData: 
+    - GroupName: LoginUI
+      GroupDesc: 
+      AssetTags: ui
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/Arts/Common/UI/LoginPC/LoginPage.prefab
+        CollectorGUID: ccbd8bf62efcbea408de1a4a7502b4ce
+        CollectorType: 0
+        AddressRuleName: ClientAddressRule
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags: 
+        UserData: 
+    - GroupName: RabbitShowcase
+      GroupDesc: 
+      AssetTags: rabbit
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/Arts/Common/Rabbit/Mage/Prefab_Rabbit_Mage.prefab
+        CollectorGUID: 5f42d8ba2338fc6428114d8054c253ee
         CollectorType: 0
         AddressRuleName: ClientAddressRule
         PackRuleName: PackSeparately

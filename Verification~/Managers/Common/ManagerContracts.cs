@@ -20,10 +20,10 @@ public static class ManagerContracts
     public static readonly List<string> StartupSteps = new List<string>();
     public static readonly List<string> DataAcquisitions = new List<string>();
     public static Func<string, CancellationToken, Task<byte[]>> LoadDataBytes;
-    public static int LeasesReleased;
-    public static int ProtectedAcquisitions;
-    public static Func<Game.Framework.HotUpdate.IGameModule> HotGameFactory;
+    public static int AssetsReleased;
+    public static Func<Game.Framework.HotUpdate.IGame> HotGameFactory;
     public static readonly List<string> HotCalls = new List<string>();
     public static Func<CancellationToken, Task> HotInitialization = _ => Task.CompletedTask;
-    public static Game.Framework.HotUpdate.UpdateSettings LastUpdateSettings;
+    public static Game.Framework.HotUpdate.HotUpdateSettings LastUpdateSettings;
+    public static Game.Framework.HotUpdate.SelectedRelease SelectedRelease;
 }

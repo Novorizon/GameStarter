@@ -210,7 +210,7 @@ def main():
     atlas = Image.new("RGBA", (CELL * 8, CELL * 4))
     for index, tile in list(enumerate(plates)) + [(16 + i, glyph(name)) for i, name in enumerate(names)]:
         atlas.paste(tile, ((index % 8) * CELL, (index // 8) * CELL))
-    atlas.save(ROOT / "Assets/GameAssets/Common/UI/BattleHud.png", optimize=True)
+    atlas.save(ROOT / "Assets/Arts/Common/UI/BattleHud.png", optimize=True)
 
 
 if __name__ == "__main__":

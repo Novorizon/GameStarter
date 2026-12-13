@@ -12,12 +12,12 @@
 - 独立 AOT 启动展示、无下载时的步骤进度、下载时的字节进度和下一次启动读取缓存布局。下载控件使用 25/100 MiB 的验证输入，不作为实际 HTTP 下载证据。
 - 首次 SDK 剧情 → 营地手记/建设与玩家档案 → 出征准备/确认 → 塔防 → 返回营地；两场 6 波胜利、四级建设、真实 JsonUtility 旧档案迁移、实际输入点选建造、领域射程圈、胜败重开与退出清理。分别在 1440×789 与 1440×665 的 Editor GameView、URP 14 下验收；测试后恢复原档案及备份，不是真机测试。另用 Unity 回调验证焦点/后台/手动/返回确认的叠加暂停，末波列表可以滚动到可见范围。
 - 当前 Linux YooAsset 资源构建包含 14 张表和清单、公共 UI/字体/启动主题、营地与战场地图、抵达剧情和运行时材质依赖；地址与 bundle 数以[资源报告](Documentation/TowerDefense/Validation/resource-build.json)为准。没有将资源构建当作 IL2CPP 主包通过。
-- 带 `--novorizon-native-smoke` 的 Editor 运行观察到成功标记；实际 Player 的自动退出码仍需在打包验收时检查。
+- Editor 启动检查只作为开发期辅助，不注入 Player 运行时代码，也不作为正式热更通过的证据。
+- Windows IL2CPP Player 已从空缓存启动，修复并复验 YooAsset 反射文件系统的 UnityLinker 裁剪问题。此前的 V0～V3 记录仅保留为历史构建证据；项目已移除对应验收界面、动画、版本常量和资源。后续热更验收只使用正式客户端连接测试服务器/CDN，通过正常游戏内容变化确认资源与代码更新。详见 [V0～V3 历史记录](Documentation/HotUpdate/AcceptanceV0V3.zh-CN.md)和 [IL2CPP、裁剪与 HybridCLR](Documentation/HotUpdate/IL2CPPAndHybridCLR.zh-CN.md)。
 
 ## 尚未通过本轮验证的范围
 
-- IL2CPP 主包、真实 Player DLL 加载与平台设备运行。
-- 本轮未重跑 HTTP 更新站下载或真实离线 bundle；资源模拟不能替代这些验证。
+- Android/iOS IL2CPP 主包和移动设备运行；Windows 结果不能替代移动平台裁剪、原生桥接与真机验收。
 - 硬件 GPU、手机触控、音频输出、完整渲染效果和性能预算。
 - 正式账号服务、服务器复演、正式结算与发奖。
 - 动画烘焙与资源持久化的完整原生测试集；不能用单例或启动回归替代其结论。

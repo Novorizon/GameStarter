@@ -26,7 +26,7 @@
 
 `FightSession` 独立处理固定 tick 的造塔、升级、刷怪、命中、金币、基地损伤、波次、选卡和胜败。Luban 数据在接入边界转换为 `FightConfiguration`，表现层读取领域状态。
 
-代码入口：[领域配置](../../Assets/HotUpdate/TowerDefense/Domain/Configuration.cs)、[战斗会话](../../Assets/HotUpdate/TowerDefense/Domain/FightSession.cs)、[账号/结算契约](../../Assets/HotUpdate/TowerDefense/Online/BackendContracts.cs)、[账号会话协调](../../Assets/HotUpdate/TowerDefense/Online/AccountSession.cs)。
+代码入口：[领域配置](../../Assets/Scripts/HotGame/TowerDefense/Domain/Configuration.cs)、[战斗会话](../../Assets/Scripts/HotGame/TowerDefense/Domain/FightSession.cs)、[账号/结算契约](../../Assets/Scripts/HotGame/TowerDefense/Online/BackendContracts.cs)、[账号会话协调](../../Assets/Scripts/HotGame/TowerDefense/Online/AccountSession.cs)。
 
 `TowerDefensePrototypeView` 将命令交给领域会话，并根据会话状态生成占位场景和运行时 UI。原型使用临时 Canvas 与简单 3D 占位物；它不代表正式美术、完整页面流程或后端已经上线。验收以本次代码、测试和运行记录为准，不能仅凭设计文档认定功能完成。
 
@@ -49,7 +49,7 @@ Luban 内容为 13 张业务表和 Example，共 14 张。营地等级和任务�
 | 阶段 | 交付 | 通过条件 |
 | --- | --- | --- |
 | 可玩闭环 | 配置驱动单关、固定点建塔/升级、守波、三选一、胜败重开 | PC 鼠标和移动触控均可完成一局；领域回归与真实 Unity 场景启动通过 |
-| 资源与内容接入 | Luban 正式表、YooAsset 图像/Prefab、正式 Page/Popup、音效和塔表现 | 更换资源不改规则代码；窗口关闭和重开无残留租约、重复监听或模拟 |
+| 资源与内容接入 | Luban 正式表、YooAsset 图像/Prefab、正式 Page/Popup、音效和塔表现 | 更换资源不改规则代码；窗口关闭和重开无残留资源引用、重复监听或模拟 |
 | 账号和结算 | 正式协议、开局凭证、结果幂等、档案刷新、断线恢复 | 服务器部署联调通过；重复请求不会重复扣费或发奖 |
 | 内容验证 | 关卡、敌人机制、卡牌流派、节奏和难度曲线 | 目标手机性能预算内，一局有可解释的构筑取舍，避免无解牌和必选牌 |
 | 商业与长期运营 | 局外成长、活动、付费、排行、风控、运营工具 | 先明确设计和服务端权威，再实现涉及真实经济的功能 |

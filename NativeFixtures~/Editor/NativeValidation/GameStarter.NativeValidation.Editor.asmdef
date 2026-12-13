@@ -1,13 +1,9 @@
 {
   "name": "GameStarter.NativeValidation.Editor",
   "references": [
-    "GameStarter.Runtime",
-    "GameStarter.Editor",
-    "Game.Startup",
+    "Game",
+    "Game.Editor",
     "Game.Framework.Core",
-    "Game.Framework.Unity",
-    "Game.Framework.HotUpdate",
-    "Game.Framework.HotUpdate.Editor",
     "HybridCLR.Editor",
     "Game.HotUpdate",
     "Game.Data.Generated",

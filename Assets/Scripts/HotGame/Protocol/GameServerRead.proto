@@ -1,0 +1,51 @@
+syntax = "proto3";
+package gameserver;
+option csharp_namespace = "Game.HotUpdate.Client.Protocol";
+
+// Login and progress match GameServer protos/game.proto at 97538a12b7907fb8c7f2a6f723936ade9928d74d.
+// IAP verification is a client contract awaiting a matching GameServer handler.
+enum MessageId {
+  MESSAGE_ID_NONE = 0;
+  MESSAGE_ID_HEARTBEAT = 1;
+  MESSAGE_ID_LOGIN = 1000;
+  MESSAGE_ID_PROGRESS_READ = 2000000001;
+  MESSAGE_ID_IAP_VERIFY = 2000000006;
+  MESSAGE_ID_SERVER_NOTICE = 2100000001;
+}
+
+message LoginRequest {
+  string device_id = 1;
+  string access_token = 100;
+}
+
+message LoginResponse {
+  string device_id = 1;
+  int64 player_id = 100;
+}
+
+message ProgressReadRequest {}
+
+message ProgressResponse {
+  int32 progress = 1;
+  int64 version = 2;
+}
+
+message IapVerifyRequest {
+  string store = 1;
+  string product_id = 2;
+  string transaction_id = 3;
+  string receipt = 4;
+  string apple_jws = 5;
+}
+
+enum IapVerifyResult {
+  IAP_VERIFY_RESULT_RETRY = 0;
+  IAP_VERIFY_RESULT_GRANTED = 1;
+  IAP_VERIFY_RESULT_REJECTED = 2;
+}
+
+message IapVerifyResponse {
+  IapVerifyResult result = 1;
+}
+
+message ServerNotice { string text = 1; }

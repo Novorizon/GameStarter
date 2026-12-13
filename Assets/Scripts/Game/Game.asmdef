@@ -1,0 +1,19 @@
+{
+  "name": "Game",
+  "rootNamespace": "Game",
+  "references": [
+    "Game.Framework.Core",
+    "HybridCLR.Runtime",
+    "Game.Framework.Resources",
+    "Game.Framework.UI",
+    "ECS",
+    "GpuAnimator",
+    "Unity.InputSystem",
+    "YooAsset",
+    "Luban.Runtime",
+    "Unity.TextMeshPro",
+    "Unity.ugui"
+  ],
+  "autoReferenced": true,
+  "allowUnsafeCode": false
+}

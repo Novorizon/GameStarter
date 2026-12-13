@@ -29,10 +29,19 @@ namespace YooAsset
         public string Error = "";
     }
 
+    public sealed class RequestPackageVersionOperation
+    {
+        public Task Task = Task.CompletedTask;
+        public EOperationStatus Status = EOperationStatus.Failed;
+        public string PackageVersion = "";
+        public string Error = "";
+    }
+
     public sealed class ResourcePackage
     {
         public EOperationStatus InitializeStatus;
         public int Destroyed;
+        public RequestPackageVersionOperation RequestPackageVersionAsync(bool appendTimeTicks, int timeout) => new RequestPackageVersionOperation();
         public DestroyOperation DestroyAsync()
         {
             Destroyed++;

@@ -1,70 +1,48 @@
 // Test-only Manager API models. The package implementations and native Unity lifecycle are not replaced in the project.
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Threading;
 using Game.Framework;
 
 namespace Game.Resource
 {
-    public sealed class AssetLease<T> : IDisposable where T : UnityEngine.Object
+    public sealed class Asset<T> : IDisposable where T : UnityEngine.Object
     {
-        public T Asset
-        {
-            get;
-        }
-
-        public AssetLease(T value)
-        {
-            Asset = value;
-        }
+        internal Asset(T value) => Value = value;
+        public T Value { get; private set; }
 
         public void Dispose()
         {
-            ManagerContracts.LeasesReleased++;
+            if (Value != null)
+            {
+                Value = null;
+                ManagerContracts.AssetsReleased++;
+            }
         }
     }
 
-    public sealed class ResourceManager : Singleton<ResourceManager>
+    public static class ResourceManager
     {
-        public Task<UnityEngine.TextAsset> LoadTextAssetAsync(string location) => Task.FromResult(new UnityEngine.TextAsset());
-        private sealed class SceneLoader : Game.Framework.Scenes.ISceneLoader
-        {
-        }
+        public static Task<Asset<UnityEngine.TextAsset>> LoadTextAssetAsync(string location) => LoadAssetAsync<UnityEngine.TextAsset>(location);
+        private static bool packageInitialized;
+        public static bool IsReady { get; private set; }
+        public static string PackageVersion { get; private set; }
+        public static YooAsset.InitializeParameters LastParameters;
+        public static RemoteDownloadSetting LastRemoteDownloadSetting;
+        public static ResourceDownloadProgress? DownloadProgress { get; private set; }
+        private static Task<bool> packageInitializing;
+        private static Task<bool> initializing;
+        private static int generation;
 
-        public Game.Framework.Scenes.ISceneLoader CreateSceneLoader()
+        public static async Task<bool> InitializeAsync(YooAsset.InitializeParameters parameters, CancellationToken token = default)
         {
-            if (!Initialized)
+            if (parameters == null || token.IsCancellationRequested)
             {
-                throw new InvalidOperationException("Initialize YooAsset before creating the scene loader.");
+                return false;
             }
 
-            return new SceneLoader();
-        }
-        public bool Initialized
-        {
-            get;
-            private set;
-        }
-
-        public string PackageVersion { get; private set; }
-        public bool PackageInitialized { get; private set; }
-        public ResourceInitializationOptions LastOptions;
-        public YooAsset.InitializeParameters LastPackageParameters;
-        private Task<bool> packageInitializing;
-        private Task<bool> initializing;
-        private int generation;
-
-        public async Task<bool> InitializePackageAsync(YooAsset.InitializeParameters parameters, CancellationToken token = default)
-        {
-            token.ThrowIfCancellationRequested();
-            if (PackageInitialized)
-            {
-                return true;
-            }
-
+            LastParameters = parameters;
             ManagerContracts.StartupSteps.Add("resources-initialize");
-            LastPackageParameters = parameters;
             packageInitializing = ManagerContracts.ResourcePackageInitialization;
             int started = generation;
             bool ready = await Game.Framework.TaskUtil.WaitAsync(packageInitializing, token);
@@ -74,38 +52,61 @@ namespace Game.Resource
                 return false;
             }
 
-            return PackageInitialized = ready;
+            packageInitialized = ready;
+            if (!ready || parameters is YooAsset.HostPlayModeParameters)
+            {
+                return ready;
+            }
+            return await InitializeContentAsync();
         }
 
-        public Task<bool> InitializeAsync(ResourceInitializationOptions options, CancellationToken token = default)
+        public static async Task<ResourceDownloadResult> DownloadAsync(RemoteDownloadSetting setting, CancellationToken token = default)
         {
-            return PrepareContentAsync(options, token);
-        }
-
-        public async Task<bool> PrepareContentAsync(ResourceInitializationOptions options, CancellationToken token = default)
-        {
-            LastOptions = options;
+            LastRemoteDownloadSetting = setting;
             token.ThrowIfCancellationRequested();
-            if (!await InitializePackageAsync(options.Parameters ?? new YooAsset.InitializeParameters(), token))
+            if (setting == null || !packageInitialized || LastParameters is not YooAsset.HostPlayModeParameters)
+            {
+                return new ResourceDownloadResult(ResourceDownloadStatus.Failed);
+            }
+
+            bool ready = await InitializeContentAsync();
+            if (token.IsCancellationRequested)
+            {
+                return new ResourceDownloadResult(ResourceDownloadStatus.Cancelled);
+            }
+
+            if (!ready)
+            {
+                return new ResourceDownloadResult(ResourceDownloadStatus.Failed);
+            }
+
+            PackageVersion = setting.PackageVersion ?? "latest";
+            DownloadProgress = new ResourceDownloadProgress(1, 1, 1, 1);
+            setting.Progress?.Report(DownloadProgress.Value);
+            return new ResourceDownloadResult(ResourceDownloadStatus.Downloaded, PackageVersion);
+        }
+
+        public static async Task<bool> ResetAsync(CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            await ShutdownAsync();
+            return true;
+        }
+
+        public static async Task<bool> ReinitializeAsync(YooAsset.InitializeParameters parameters, CancellationToken token = default)
+        {
+            if (parameters == null || !await ResetAsync(token))
             {
                 return false;
             }
-
-            bool ready = await Game.Framework.TaskUtil.WaitAsync(InitializeAsync(), token);
-            PackageVersion = options.PackageVersion;
-            return ready;
+            return await InitializeAsync(parameters, token);
         }
 
-        public async Task<bool> InitializeAsync()
+        private static async Task<bool> InitializeContentAsync()
         {
-            if (Initialized)
+            if (IsReady)
             {
                 return true;
-            }
-
-            if (!PackageInitialized && !await InitializePackageAsync(new YooAsset.InitializeParameters()))
-            {
-                return false;
             }
 
             ManagerContracts.Calls.Add("resources");
@@ -118,14 +119,14 @@ namespace Game.Resource
                 return false;
             }
 
-            return Initialized = ready;
+            return IsReady = ready;
         }
 
-        public async Task ShutdownAsync()
+        public static async Task<bool> ShutdownAsync()
         {
             generation++;
-            Initialized = false;
-            PackageInitialized = false;
+            IsReady = false;
+            packageInitialized = false;
             foreach (var pending in new[] { packageInitializing, initializing })
             {
                 if (pending != null)
@@ -141,47 +142,40 @@ namespace Game.Resource
             }
 
             ManagerContracts.Cleanup.Add("resources");
+            return true;
         }
 
-        public new static void Release()
+        public static void Dispose()
         {
-            if (TryGetInstance(out var current))
-            {
-                _ = current.ShutdownAsync();
-            }
+            _ = ShutdownAsync();
         }
 
-        public void ResetForTest()
+        public static void ResetForTest()
         {
             generation++;
-            Initialized = false;
-            PackageInitialized = false;
+            IsReady = false;
+            packageInitialized = false;
             initializing = null;
             packageInitializing = null;
-            LastOptions = null;
-            LastPackageParameters = null;
+            LastParameters = null;
+            LastRemoteDownloadSetting = null;
+            DownloadProgress = null;
             PackageVersion = null;
         }
 
-        public async Task<AssetLease<T>> AcquireAsync<T>(string path, CancellationToken token = default, bool keepAliveUntilDisposed = false)
-            where T : UnityEngine.Object
+        public static async Task<Asset<T>> LoadAssetAsync<T>(string path, CancellationToken token = default) where T : UnityEngine.Object
         {
             token.ThrowIfCancellationRequested();
-            if (keepAliveUntilDisposed)
+            if (!IsReady)
             {
-                ManagerContracts.ProtectedAcquisitions++;
-            }
-
-            if (!Initialized)
-            {
-                throw new InvalidOperationException("Initialize YooAsset first.");
+                return null;
             }
 
             UnityEngine.Object asset;
             if (typeof(T) == typeof(UnityEngine.TextAsset))
             {
                 ManagerContracts.DataAcquisitions.Add(path);
-                if (path == "Data/Luban/manifest")
+                if (path == "Assets/Datas/Luban/manifest.json")
                 {
                     ManagerContracts.Calls.Add("tables");
                 }
@@ -202,7 +196,7 @@ namespace Game.Resource
                 asset = (UnityEngine.Object)Activator.CreateInstance(typeof(T));
             }
 
-            return new AssetLease<T>((T)asset);
+            return new Asset<T>((T)asset);
         }
     }
 }
@@ -213,6 +207,16 @@ namespace Game.Resource
     {
         public static YooAsset.InitializeParameters CreateEditorSimulateModeParameters() => new YooAsset.InitializeParameters();
         public static YooAsset.InitializeParameters CreateOfflinePlayModeParameters() => new YooAsset.OfflinePlayModeParameters();
-        public static YooAsset.InitializeParameters CreateHostPlayModeParameters(string main, string fallback = null) => new YooAsset.HostPlayModeParameters();
+        public static YooAsset.InitializeParameters CreateHostPlayModeParameters(string mainUrl, string fallbackUrl = null)
+        {
+            if (!IsRemoteUrl(mainUrl) || (!string.IsNullOrWhiteSpace(fallbackUrl) && !IsRemoteUrl(fallbackUrl)))
+            {
+                return null;
+            }
+            return new YooAsset.HostPlayModeParameters();
+        }
+
+        private static bool IsRemoteUrl(string url) =>
+            Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
     }
 }

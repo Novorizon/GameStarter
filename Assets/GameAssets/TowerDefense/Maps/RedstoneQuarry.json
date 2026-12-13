@@ -1,0 +1,15 @@
+{
+  "objectiveType": "DefendBase",
+  "targetName": "采场工棚",
+  "baseAttackIntervalTicks": 30,
+  "baseAttackWindupTicks": 5,
+  "navigationGrid": "RedstoneQuarryGrid",
+  "minSpawnIntervalTicks": 24,
+  "minSpawnDistance": 1500,
+  "enemyMoveSpeedPercent": 80,
+  "artFrame": {
+    "width": 24.380952380952383,
+    "originX": 768.0,
+    "originY": 480.0
+  }
+}

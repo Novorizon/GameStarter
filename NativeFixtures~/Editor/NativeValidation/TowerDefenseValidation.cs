@@ -54,7 +54,7 @@ namespace Game.Editor
         private static bool failedCreationPending;
         private static int failedCreationFrame;
         private static GameObject failedCreationRoot;
-        private static CountingLease failedCreationLease;
+        private static TextAsset failedCreationAsset;
         private static bool pointerBuildPending;
         private static bool enteredFromPlayerPage;
         private static int pointerGold;
@@ -118,7 +118,7 @@ namespace Game.Editor
             enteredFromPlayerPage = false;
             rangePhase = 0;
             failedCreationRoot = null;
-            failedCreationLease = null;
+            failedCreationAsset = null;
             failure = null;
             pendingShot = null;
             view = null;
@@ -210,7 +210,7 @@ namespace Game.Editor
                     if (defeatRestartPending)
                     {
                         result.restartVerified = firstRestartVerified;
-                        var pageData = LocalStorageManager.Instance.LoadJson<LocalJourneyData>("local-journey.json");
+                        var pageData = LocalStorage.LoadJson<LocalJourneyData>("local-journey.json");
                         Require(pageData.victories == previousVictories + 1, "The completed local victory was not recorded exactly once.");
                         Require(pageData.completedTasks.Count == 3, "The real local battle did not complete the configured journey goals.");
                         result.journeyVerified = true;
@@ -237,14 +237,13 @@ namespace Game.Editor
                         return;
                     }
 
-                    Require(
-                        failedCreationLease.DisposeCount == 1,
-                        "Failed view creation did not return its owned lease exactly once after native destruction.");
                     Require(failedCreationRoot == null, "Failed creation retained its native prototype root.");
                     Require(
                         UnityEngine.Object.FindObjectsOfType<TowerDefensePrototypeView>(true).Length == 1,
                         "Failed view creation left an extra prototype component.");
                     result.failedCreationCleanupVerified = true;
+                    UnityEngine.Object.DestroyImmediate(failedCreationAsset);
+                    failedCreationAsset = null;
                     failedCreationPending = false;
                     BeginPointerBuild();
                     return;
@@ -287,8 +286,9 @@ namespace Game.Editor
                         return;
                     }
 
-                    Require(entry.State != StartupState.Failed, entry.StartupMessage);
-                    if (entry.State != StartupState.Ready)
+                    var startup = GameEntryValidation.ReadStartup(entry);
+                    Require(!startup.Failed, startup.Message);
+                    if (!startup.Ready)
                     {
                         return;
                     }
@@ -306,8 +306,8 @@ namespace Game.Editor
                         {
                             return;
                         }
-                        previousVictories = LocalStorageManager.Instance.Exists("local-journey.json")
-                            ? LocalStorageManager.Instance.LoadJson<LocalJourneyData>("local-journey.json").victories : 0;
+                        previousVictories = LocalStorage.Exists("local-journey.json")
+                            ? LocalStorage.LoadJson<LocalJourneyData>("local-journey.json").victories : 0;
                         Capture("player-page", () =>
                         {
                             enteredFromPlayerPage = true;
@@ -532,12 +532,12 @@ namespace Game.Editor
             int beforeRootCount = UnityEngine.Object.FindObjectsOfType<GameObject>(true).Count(value => value.name == "TowerDefensePrototype");
             var emptyConfiguration = DemoConfiguration.Create();
             emptyConfiguration.Towers = Array.Empty<TowerDefinition>();
-            var untransferredLease = new CountingLease();
-            var untransferred = new List<IDisposable> { untransferredLease };
+            var untransferredAsset = new TextAsset("untransferred");
+            var untransferred = new List<UnityEngine.Object> { untransferredAsset };
             bool rejected = false;
             try
             {
-                TowerDefensePrototypeView.Create(emptyConfiguration, font, assetLeases: untransferred);
+                TowerDefensePrototypeView.Create(emptyConfiguration, font, assets: untransferred);
             }
             catch (ArgumentException)
             {
@@ -545,24 +545,24 @@ namespace Game.Editor
             }
 
             Require(rejected, "Empty tower configuration was not rejected before root creation.");
-            Require(untransferred.Count == 1 && untransferredLease.DisposeCount == 0, "Precondition rejection changed caller lease ownership.");
+            Require(untransferred.Count == 1, "Precondition rejection changed caller resource ownership.");
             Require(
                 UnityEngine.Object.FindObjectsOfType<TowerDefensePrototypeView>(true).Length == before.Length,
                 "Precondition rejection created a prototype root.");
             Require(
                 UnityEngine.Object.FindObjectsOfType<GameObject>(true).Count(value => value.name == "TowerDefensePrototype") == beforeRootCount,
                 "Empty tower rejection leaked a root without a view component.");
-            untransferredLease.Dispose();
+            UnityEngine.Object.DestroyImmediate(untransferredAsset);
             untransferred.Clear();
 
             var invalidConfiguration = DemoConfiguration.Create();
             invalidConfiguration.BaseHealth = 0;
-            failedCreationLease = new CountingLease();
-            var transferred = new List<IDisposable> { failedCreationLease };
+            failedCreationAsset = new TextAsset("transferred");
+            var transferred = new List<UnityEngine.Object> { failedCreationAsset };
             rejected = false;
             try
             {
-                TowerDefensePrototypeView.Create(invalidConfiguration, font, assetLeases: transferred);
+                TowerDefensePrototypeView.Create(invalidConfiguration, font, assets: transferred);
             }
             catch (ArgumentException)
             {
@@ -570,8 +570,7 @@ namespace Game.Editor
             }
 
             Require(rejected, "Invalid domain configuration did not fail during view initialization.");
-            Require(transferred.Count == 0, "Failed initialization did not transfer its lease list to the native owner.");
-            Require(failedCreationLease.DisposeCount == 0, "Failed initialization returned its lease before native destruction.");
+            Require(transferred.Count == 0, "Failed initialization did not transfer its resource list to the native owner.");
             var oldIds = new HashSet<int>(before.Select(candidate => candidate.GetInstanceID()));
             var pending = UnityEngine.Object.FindObjectsOfType<TowerDefensePrototypeView>(true)
                 .Where(candidate => !oldIds.Contains(candidate.GetInstanceID())).ToArray();
@@ -910,13 +909,5 @@ namespace Game.Editor
             public string detail;
         }
 
-        private sealed class CountingLease : IDisposable
-        {
-            internal int DisposeCount;
-            public void Dispose()
-            {
-                DisposeCount++;
-            }
-        }
     }
 }

@@ -39,12 +39,12 @@ namespace Game.Framework.HotUpdate.Editor
     public static class GameBuild
     {
         public static int PlayerBuilds;
-        public static Func<Game.Framework.HotUpdate.UpdateSettings> SettingsFactory;
+        public static Func<Game.Framework.HotUpdate.HotUpdateSettings> SettingsFactory;
         public static Func<Game.Framework.HotUpdate.ReleaseManifest, string, string, bool, Game.Framework.HotUpdate.ReleaseContent> BuildContent;
         public static string ExportUpdateToDirectory() => throw new NotSupportedException("Native patch compilation is validated in Unity.");
         public static void BuildNewPlayer()
         {
-            Game.Editor.GameDataSetup.ValidatePlayerResources(EditorUserBuildSettings.activeBuildTarget);
+            Game.Editor.GameResourceBuild.ValidatePlayerResources(EditorUserBuildSettings.activeBuildTarget);
             PlayerBuilds++;
         }
     }

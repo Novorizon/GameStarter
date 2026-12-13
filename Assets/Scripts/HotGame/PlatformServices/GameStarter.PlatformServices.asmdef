@@ -1,0 +1,11 @@
+{
+  "name": "GameStarter.PlatformServices",
+  "rootNamespace": "Game.PlatformServices",
+  "references": [
+    "Game",
+    "Game.Framework.Core",
+    "AdjustSdk.Scripts",
+    "MaxSdk.Scripts"
+  ],
+  "autoReferenced": false
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Game.HotUpdate",
+  "rootNamespace": "Game.HotUpdate",
+  "references": [
+    "Game",
+    "GameStarter.PlatformServices",
+    "Game.Framework.Core",
+    "Game.Framework.Resources",
+    "Game.Framework.UI",
+    "ECS",
+    "GpuAnimator",
+    "Unity.InputSystem",
+    "Unity.Purchasing",
+    "Game.Framework.Network",
+    "Game.Data.Generated",
+    "Luban.Runtime",
+    "Unity.ugui",
+    "Unity.TextMeshPro"
+  ],
+  "autoReferenced": false,
+  "allowUnsafeCode": false
+}

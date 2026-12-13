@@ -14,7 +14,7 @@
 
 ## 当前不适合直接搬入的部分
 
-Cube 的多个 Manager 直接访问 Unity Transform、全局资源、地图和物品服务。技能查询读取 Unity 时间和物体位置。直接移植会破坏当前固定 tick、逻辑与表现分离以及 YooAsset 租约边界。
+Cube 的多个 Manager 直接访问 Unity Transform、全局资源、地图和物品服务。技能查询读取 Unity 时间和物体位置。直接移植会破坏当前固定 tick、逻辑与表现分离以及 YooAsset 资源引用边界。
 
 塔详情、出售、升级与攻击类型可以分别定义领域规则、表数据、表现事件和验收条件。
 

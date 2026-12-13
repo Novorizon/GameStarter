@@ -11,26 +11,24 @@ internal static class ManagerModels
 {
     internal static void Reset()
     {
-        Game.Framework.HotUpdate.HotUpdateManager.Release();
         HotCalls.Clear();
         HotInitialization = _ => Task.CompletedTask;
         LastUpdateSettings = null;
+        SelectedRelease = null;
         Calls.Clear();
         StartupSteps.Clear();
-        LeasesReleased = 0;
+        AssetsReleased = 0;
         DataAcquisitions.Clear();
-        LoadDataBytes = (location, token) => Task.FromResult(System.IO.File.ReadAllBytes(
-            GameDataPaths.AssetRoot + "/" + location + (location.EndsWith("/manifest", StringComparison.Ordinal) ? ".json" : ".bytes")));
-        ProtectedAcquisitions = 0;
+        LoadDataBytes = (location, token) => Task.FromResult(System.IO.File.ReadAllBytes(location));
         Cleanup.Clear();
         UIShutdown = Task.CompletedTask;
         UIRelease = Task.CompletedTask;
         CleanupFailure = null;
         ModuleFailure = ModuleTickFailure = null;
         ModuleShutdown = null;
-        Game.Resource.ResourceManager.Instance.ResetForTest();
-        Game.Framework.Storage.LocalStorageManager.Reset();
-        Game.Framework.Storage.LocalStorageManager.Files.Clear();
+        Game.Resource.ResourceManager.ResetForTest();
+        Game.Framework.Storage.LocalStorage.Reset();
+        Game.Framework.Storage.LocalStorage.Files.Clear();
         UIFailure = null;
         ResourceInitialization = Task.FromResult(true);
         ResourcePackageInitialization = Task.FromResult(true);
